@@ -8,8 +8,8 @@ venv/
 env/
 ENV/
 
-# Environment variables
-.env
+# Environment variables (unignored per user request)
+# .env
 
 # IDE
 .vscode/
@@ -19,7 +19,7 @@ ENV/
 
 # Application data
 uploads/
-data/
+/data/
 chroma/
 
 # OS

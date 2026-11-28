@@ -1,0 +1,102 @@
+[
+  {
+    "id": "Q001",
+    "domain": "NAV",
+    "difficulty": "easy",
+    "english":  "Show top 10 schemes by latest NAV value",
+    "kanglish": "Top 10 schemes NAV highest enu show madi",
+    "kannada":  "ಅತ್ಯಧಿಕ NAV ಮೌಲ್ಯದ 10 ಯೋಜನೆಗಳನ್ನು ತೋರಿಸಿ",
+    "gold_sql": "SELECT s.scheme_name, n.nav_value FROM schemes s JOIN nav_history n ON s.id = n.scheme_id ORDER BY n.nav_value DESC LIMIT 10;",
+    "notes": "Basic JOIN + ORDER BY — tests fundamental SQL generation"
+  },
+  {
+    "id": "Q002",
+    "domain": "AUM",
+    "difficulty": "easy",
+    "english":  "List all equity schemes with AUM greater than 1000 crore",
+    "kanglish": "Equity schemes AUM 1000 crore ge hechchu iru list madi",
+    "kannada":  "1000 ಕೋಟಿಗಿಂತ ಹೆಚ್ಚು AUM ಇರುವ ಇಕ್ವಿಟಿ ಯೋಜನೆಗಳು",
+    "gold_sql": "SELECT scheme_name, aum FROM v_scheme_aum WHERE category = 'Equity' AND aum > 1000 LIMIT 20;",
+    "notes": "Tests view usage and category filter"
+  },
+  {
+    "id": "Q003",
+    "domain": "SIP",
+    "difficulty": "medium",
+    "english":  "Show all active SIP mandates due this month",
+    "kanglish": "This month due aagiruva active SIP mandates show madi",
+    "kannada":  "ಈ ತಿಂಗಳು ಡ್ಯೂ ಆಗುವ ಸಕ್ರಿಯ SIP ಮ್ಯಾಂಡೇಟ್‌ಗಳು",
+    "gold_sql": "SELECT * FROM mandates WHERE mandate_type = 'SIP' AND status = 'active' AND EXTRACT(MONTH FROM next_debit_date) = EXTRACT(MONTH FROM CURRENT_DATE) LIMIT 20;",
+    "notes": "Tests date function usage and multi-condition filter"
+  },
+  {
+    "id": "Q004",
+    "domain": "Investor",
+    "difficulty": "medium",
+    "english":  "What is the total portfolio value for investor with PAN ABCDE1234F?",
+    "kanglish": "PAN ABCDE1234F investor portfolio value total enu?",
+    "kannada":  "PAN ABCDE1234F ಹೊಂದಿರುವ ಹೂಡಿಕೆದಾರರ ಒಟ್ಟು ಪೋರ್ಟ್ಫೋಲಿಯೊ ಮೌಲ್ಯ ಎಷ್ಟು?",
+    "gold_sql": "SELECT i.pan, SUM(h.current_value) AS total_value FROM investors i JOIN folios f ON i.id = f.investor_id JOIN holdings h ON f.id = h.folio_id WHERE i.pan = 'ABCDE1234F' GROUP BY i.pan LIMIT 20;",
+    "notes": "Tests 3-table join and aggregation"
+  },
+  {
+    "id": "Q005",
+    "domain": "NAV",
+    "difficulty": "hard",
+    "english":  "Which schemes had negative NAV movement in the last 30 days?",
+    "kanglish": "Last 30 days li NAV negative agi move aada schemes yavu?",
+    "kannada":  "ಕಳೆದ 30 ದಿನಗಳಲ್ಲಿ ನಕಾರಾತ್ಮಕ NAV ಚಲನೆ ಇದ್ದ ಯೋಜನೆಗಳು ಯಾವುವು?",
+    "gold_sql": "SELECT DISTINCT s.scheme_name FROM schemes s JOIN nav_history n ON s.id = n.scheme_id WHERE n.nav_date >= CURRENT_DATE - INTERVAL '30 days' GROUP BY s.scheme_name HAVING MAX(n.nav_value) > MIN(n.nav_value) AND (SELECT nav_value FROM nav_history WHERE scheme_id = s.id ORDER BY nav_date DESC LIMIT 1) < (SELECT nav_value FROM nav_history WHERE scheme_id = s.id ORDER BY nav_date ASC LIMIT 1) LIMIT 20;",
+    "notes": "Tests window/subquery reasoning — high difficulty"
+  },
+  {
+    "id": "Q006",
+    "domain": "Returns",
+    "difficulty": "medium",
+    "english":  "Show XIRR for all folios of investor with PAN ABCDE1234F",
+    "kanglish": "Investor PAN ABCDE1234F ra ella folios XIRR show madi",
+    "kannada":  "ABCDE1234F ಹೂಡಿಕೆದಾರರ ಎಲ್ಲಾ ಫೋಲಿಯೊಗಳ XIRR ತೋರಿಸಿ",
+    "gold_sql": "SELECT f.folio_number, h.xirr FROM folios f JOIN holdings h ON f.id = h.folio_id JOIN investors i ON f.investor_id = i.id WHERE i.pan = 'ABCDE1234F' LIMIT 20;",
+    "notes": "Tests 3-table join with specific investor filter"
+  },
+  {
+    "id": "Q007",
+    "domain": "Transactions",
+    "difficulty": "easy",
+    "english":  "List all redemption transactions in the last 7 days",
+    "kanglish": "Last 7 days li aaada ella redemption transactions list madi",
+    "kannada":  "ಕಳೆದ 7 ದಿನಗಳಲ್ಲಿ ನಡೆದ ಎಲ್ಲಾ ರಿಡೆಂಪ್ಷನ್ ವ್ಯವಹಾರಗಳು",
+    "gold_sql": "SELECT * FROM transactions WHERE transaction_type = 'Redemption' AND transaction_date >= CURRENT_DATE - INTERVAL '7 days' LIMIT 20;",
+    "notes": "Tests date interval and type filter"
+  },
+  {
+    "id": "Q008",
+    "domain": "FundHouse",
+    "difficulty": "medium",
+    "english":  "Show total AUM per fund house sorted by highest AUM",
+    "kanglish": "Fund house prati total AUM highest ninda sort madi show madi",
+    "kannada":  "ಪ್ರತಿ ಫಂಡ್ ಹೌಸ್‌ನ ಒಟ್ಟು AUM ಅನ್ನು ಹೆಚ್ಚಿನಿಂದ ಕಡಿಮೆಗೆ ತೋರಿಸಿ",
+    "gold_sql": "SELECT fh.name AS fund_house, SUM(va.aum) AS total_aum FROM fund_houses fh JOIN schemes s ON s.fund_house_id = fh.id JOIN v_scheme_aum va ON va.scheme_id = s.id GROUP BY fh.name ORDER BY total_aum DESC LIMIT 20;",
+    "notes": "Tests GROUP BY + ORDER BY with aggregation across 3 tables"
+  },
+  {
+    "id": "Q009",
+    "domain": "NAV",
+    "difficulty": "easy",
+    "english":  "What was the NAV of scheme HDFC Top 100 on 2024-01-15?",
+    "kanglish": "HDFC Top 100 scheme NAV 2024-01-15 date li enu itu?",
+    "kannada":  "HDFC Top 100 ಯೋಜನೆಯ 2024-01-15 ದಿನದ NAV ಏನು?",
+    "gold_sql": "SELECT s.scheme_name, n.nav_value, n.nav_date FROM schemes s JOIN nav_history n ON s.id = n.scheme_id WHERE s.scheme_name ILIKE '%HDFC Top 100%' AND n.nav_date = '2024-01-15' LIMIT 20;",
+    "notes": "Tests ILIKE pattern match and date equality filter"
+  },
+  {
+    "id": "Q010",
+    "domain": "Investor",
+    "difficulty": "easy",
+    "english":  "How many investors have completed KYC?",
+    "kanglish": "Yeshtu investors KYC complete maadidraru?",
+    "kannada":  "ಎಷ್ಟು ಹೂಡಿಕೆದಾರರು KYC ಪೂರ್ಣಗೊಳಿಸಿದ್ದಾರೆ?",
+    "gold_sql": "SELECT COUNT(*) AS kyc_completed_count FROM investors WHERE kyc_status = 'verified' LIMIT 20;",
+    "notes": "Tests COUNT aggregation with status filter"
+  }
+]
