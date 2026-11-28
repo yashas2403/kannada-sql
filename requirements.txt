@@ -1,0 +1,18 @@
+Flask
+Werkzeug
+Flask-JWT-Extended
+python-dotenv
+
+# LangChain — local Ollama backend (replaces langchain-google-genai)
+langchain-core
+langchain-ollama          # pip install langchain-ollama
+
+# Database
+psycopg2-binary           # v2 — used by UserStore and QueryExecutor
+psycopg[binary]           # v3 — keep if sql_query package uses it
+sqlparse
+
+# Benchmark runner (data processing + reporting)
+tabulate                  # pretty tables in CLI output
+pandas                    # optional: advanced CSV analysis of results
+

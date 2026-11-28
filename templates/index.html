@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - SQL Query System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <i class="fas fa-database"></i>
+                <h2>SQL Query</h2>
+            </div>
+            <ul class="sidebar-menu">
+                <li class="active"><a href="#dashboard"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                <li id="sqlQueryMenu"><a href="#sql-query"><i class="fas fa-search"></i> Query Database</a></li>
+                <li id="schemaMenu"><a href="#schema"><i class="fas fa-table"></i> Database Schema</a></li>
+                <li id="adminMenu" style="display: none;"><a href="#admin"><i class="fas fa-users-cog"></i> Admin Panel</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <span id="userBadge"></span>
+                    <button id="logoutBtn" class="btn btn-secondary btn-sm">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Header -->
+            <header class="dashboard-header">
+                <h1 id="pageTitle">Dashboard</h1>
+                <div class="header-actions">
+                    <span id="connectionStatus" class="status-badge">
+                        <i class="fas fa-circle"></i> Connected
+                    </span>
+                </div>
+            </header>
+
+            <!-- Dashboard Content -->
+            <div id="dashboardContent" class="content-section active">
+                <div class="welcome-card">
+                    <h2>Welcome to SQL Query System</h2>
+                    <p>Use natural language to query your PostgreSQL database securely.</p>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <i class="fas fa-database"></i>
+                            <div>
+                                <h3 id="dbName">dvdrental</h3>
+                                <p>Database</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <i class="fas fa-shield-alt"></i>
+                            <div>
+                                <h3>Secure</h3>
+                                <p>Read-Only Queries</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <i class="fas fa-brain"></i>
+                            <div>
+                                <h3>AI-Powered</h3>
+                                <p>Gemini LLM</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SQL Query Section -->
+            <div id="sqlQueryContent" class="content-section">
+                <div class="card">
+                    <h2><i class="fas fa-search"></i> Ask Questions About Your Database</h2>
+                    <p class="description">Ask questions in natural language - get SQL queries and results!</p>
+
+                    <div id="sqlFeatureStatus" class="status-message"></div>
+
+                    <div class="query-input-group">
+                        <textarea
+                            id="sqlQueryInput"
+                            placeholder="Example: What is the average salary in the Engineering department?"
+                            rows="3"
+                        ></textarea>
+                        <button id="sqlQueryBtn" class="btn btn-primary">
+                            <i class="fas fa-play"></i> Ask Database
+                        </button>
+                    </div>
+                    <div id="sqlQueryStatus" class="status-message"></div>
+
+                    <!-- SQL Results Section -->
+                    <div id="sqlResultsSection" class="results-section" style="display: none;">
+                        <!-- Generated SQL -->
+                        <div class="result-card">
+                            <h3><i class="fas fa-code"></i> Generated SQL Query</h3>
+                            <div class="sql-code-block">
+                                <pre><code id="sqlCodeContainer"></code></pre>
+                                <button class="btn btn-secondary btn-sm" onclick="copySQLToClipboard()">
+                                    <i class="fas fa-copy"></i> Copy SQL
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Explanation -->
+                        <div class="result-card">
+                            <h3><i class="fas fa-lightbulb"></i> Explanation</h3>
+                            <div id="sqlExplanationContainer"></div>
+                        </div>
+
+                        <!-- Query Results Table -->
+                        <div class="result-card">
+                            <h3><i class="fas fa-table"></i> Results</h3>
+                            <div id="sqlResultsInfo" class="info-text"></div>
+                            <div id="sqlTableContainer" class="table-container"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Database Schema Section -->
+            <div id="schemaContent" class="content-section">
+                <div class="card">
+                    <h2><i class="fas fa-table"></i> Database Schema</h2>
+                    <p class="description">View your database structure</p>
+                    <button id="viewSchemaBtn" class="btn btn-secondary">
+                        <i class="fas fa-eye"></i> View Schema
+                    </button>
+                    <div id="schemaContainer" class="schema-container" style="display: none;">
+                        <pre id="schemaContentText"></pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Panel -->
+            <div id="adminContent" class="content-section">
+                <div class="card">
+                    <h2><i class="fas fa-users-cog"></i> Admin Panel</h2>
+                    <p class="description">Manage users and system settings</p>
+
+                    <!-- User Management -->
+                    <div class="admin-section">
+                        <h3>User Management</h3>
+                        <button id="listUsersBtn" class="btn btn-secondary">
+                            <i class="fas fa-users"></i> List Users
+                        </button>
+                        <div id="usersList" class="users-list" style="display: none;">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Role</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Create User Form -->
+                    <div class="admin-section">
+                        <h3>Add New User</h3>
+                        <div class="form-grid">
+                            <label>Username <input type="text" id="regUsername" autocomplete="off"></label>
+                            <label>Password <input type="password" id="regPassword" autocomplete="new-password"></label>
+                            <label>Role
+                                <select id="regRole">
+                                    <option value="viewer">User</option>
+                                    <option value="analyst">Analyst (SQL)</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                            </label>
+                        </div>
+                        <button type="button" id="registerUserBtn" class="btn btn-secondary">
+                            <i class="fas fa-user-plus"></i> Create User
+                        </button>
+                        <div id="registerStatus" class="status-message"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-sign-in-alt"></i> Sign In</h2>
+                <span class="modal-close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p id="authHint" class="description"></p>
+                <div id="authLoading" class="loading-spinner" style="display:none;">
+                    <div class="spinner"></div>
+                    <p>Signing in...</p>
+                </div>
+                <div id="authForm">
+                    <div class="form-grid">
+                        <label>Username <input type="text" id="loginUsername" autocomplete="username"></label>
+                        <label>Password <input type="password" id="loginPassword" autocomplete="current-password"></label>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" id="loginBtn" class="btn btn-primary">Log in</button>
+                        <button type="button" id="registerFirstBtn" class="btn btn-secondary" style="display:none;">Create first admin</button>
+                    </div>
+                </div>
+                <div id="authStatus" class="status-message"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Register Modal -->
+    <div id="adminRegisterModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-user-plus"></i> Add New User</h3>
+                <span class="modal-close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="form-grid">
+                    <label>Username <input type="text" id="regUsername" autocomplete="off"></label>
+                    <label>Password <input type="password" id="regPassword" autocomplete="new-password"></label>
+                    <label>Role
+                        <select id="regRole">
+                            <option value="viewer">User</option>
+                            <option value="analyst">Analyst (SQL)</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </label>
+                </div>
+                <button type="button" id="registerUserBtn" class="btn btn-secondary">
+                    <i class="fas fa-user-plus"></i> Create User
+                </button>
+                <div id="registerStatus" class="status-message"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
