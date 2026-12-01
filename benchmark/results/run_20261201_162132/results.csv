@@ -1,0 +1,151 @@
+question_id,language,model_tag,model_name,is_valid_sql,exact_match,partial_match,gold_executed,model_executed,execution_match,pairwise_agree,latency_seconds
+Q001,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,True,5.093
+Q001,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,True,4.273
+Q001,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,True,True,12.008
+Q001,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,False,,False,5.126
+Q001,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,True,True,9.456
+Q001,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,2.329
+Q001,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,4.488
+Q001,kanglish,gemma3:12b,Gemma 3 12B,True,False,0.0,True,True,False,False,12.333
+Q001,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.32
+Q001,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,False,,False,2.809
+Q001,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,True,9.369
+Q001,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.0,True,True,False,False,4.388
+Q001,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,True,False,11.97
+Q001,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,True,2.306
+Q001,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,False,,False,3.338
+Q002,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,True,9.935
+Q002,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,True,True,5.473
+Q002,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,12.704
+Q002,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,True,True,2.983
+Q002,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,3.112
+Q002,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,True,10.077
+Q002,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,True,True,5.601
+Q002,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,12.629
+Q002,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.93
+Q002,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,True,False,False,2.996
+Q002,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,False,10.099
+Q002,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.0,True,True,False,False,9.86
+Q002,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,12.811
+Q002,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,False,,False,2.993
+Q002,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,True,False,False,2.745
+Q003,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,False,,False,9.336
+Q003,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,9.389
+Q003,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,11.676
+Q003,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.294
+Q003,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,False,,False,2.42
+Q003,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,9.49
+Q003,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,4.377
+Q003,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,False,,False,11.639
+Q003,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.247
+Q003,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,False,,False,2.409
+Q003,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,False,,False,9.364
+Q003,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,False,False,0.0,True,False,,False,10.119
+Q003,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,11.673
+Q003,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.29
+Q003,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,False,,False,2.412
+Q004,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,True,9.461
+Q004,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,4.542
+Q004,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,True,11.892
+Q004,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,True,2.906
+Q004,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,True,2.687
+Q004,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,9.558
+Q004,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,9.492
+Q004,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,True,13.185
+Q004,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,True,3.026
+Q004,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,2.436
+Q004,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,9.857
+Q004,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,4.512
+Q004,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,11.979
+Q004,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.709
+Q004,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,True,False,False,2.737
+Q005,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,True,9.677
+Q005,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,True,9.422
+Q005,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,11.72
+Q005,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,True,2.329
+Q005,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,True,2.423
+Q005,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,False,False,0.0,True,False,,False,9.21
+Q005,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,4.771
+Q005,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,11.481
+Q005,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.263
+Q005,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,2.555
+Q005,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.0,True,True,False,False,9.485
+Q005,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.0,True,True,False,False,4.613
+Q005,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,True,False,11.707
+Q005,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.349
+Q005,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,True,False,False,2.39
+Q006,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,10.054
+Q006,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,False,False,1.0,True,False,,False,10.304
+Q006,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,13.138
+Q006,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,3.264
+Q006,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,2.874
+Q006,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,9.995
+Q006,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,True,4.902
+Q006,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,True,12.425
+Q006,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.5,True,True,False,False,2.728
+Q006,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,3.141
+Q006,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.5,True,True,False,False,9.509
+Q006,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.5,True,False,,False,4.507
+Q006,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,12.896
+Q006,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.83
+Q006,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,True,False,False,2.789
+Q007,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,10.038
+Q007,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,True,9.826
+Q007,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,13.812
+Q007,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,True,2.724
+Q007,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,True,3.163
+Q007,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,10.033
+Q007,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,True,5.055
+Q007,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,13.73
+Q007,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,True,2.938
+Q007,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,True,3.111
+Q007,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,9.992
+Q007,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.5,True,True,False,False,9.369
+Q007,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,13.609
+Q007,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.802
+Q007,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.5,True,True,False,False,2.348
+Q008,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,True,1.0,True,True,True,False,10.053
+Q008,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,False,False,1.0,True,False,,False,5.218
+Q008,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,13.029
+Q008,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.846
+Q008,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,3.111
+Q008,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,True,1.0,True,True,True,False,10.067
+Q008,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,False,False,1.0,True,False,,False,10.563
+Q008,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,True,12.844
+Q008,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,True,2.765
+Q008,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,0.5,True,True,False,False,2.76
+Q008,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.0,True,True,False,False,10.005
+Q008,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.0,True,True,False,False,4.374
+Q008,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,13.143
+Q008,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,2.907
+Q008,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,True,False,False,2.618
+Q009,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,False,,False,10.128
+Q009,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,True,False,5.433
+Q009,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,False,,False,13.746
+Q009,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,False,,False,3.011
+Q009,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,False,,False,3.283
+Q009,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,False,,False,10.377
+Q009,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,5.607
+Q009,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,13.419
+Q009,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,False,,False,3.013
+Q009,kanglish,sqlcoder:7b,SQLCoder 7B,False,False,0.0,True,False,,False,8.336
+Q009,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,False,,False,10.356
+Q009,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.0,True,True,False,False,4.48
+Q009,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,False,,False,13.637
+Q009,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,3.281
+Q009,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.25,True,True,False,False,2.358
+Q010,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,10.704
+Q010,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,5.919
+Q010,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,14.503
+Q010,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,True,False,3.314
+Q010,english,sqlcoder:7b,SQLCoder 7B,True,False,0.8,True,False,,False,3.48
+Q010,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,False,10.65
+Q010,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,5.896
+Q010,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,14.56
+Q010,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,3.685
+Q010,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,3.628
+Q010,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.4,True,True,False,False,10.083
+Q010,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.0,True,True,False,False,4.5
+Q010,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,14.324
+Q010,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,3.479
+Q010,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,False,,False,2.366

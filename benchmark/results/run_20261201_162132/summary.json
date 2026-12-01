@@ -1,0 +1,258 @@
+{
+  "by_model_language": {
+    "qwen2.5-coder:7b": {
+      "english": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.1,
+        "partial_match_avg": 1.0,
+        "execution_rate": 0.8,
+        "execution_accuracy": 0.25,
+        "pairwise_agreement": 0.4,
+        "avg_latency_s": 9.448
+      },
+      "kanglish": {
+        "total_questions": 10,
+        "valid_sql_rate": 0.9,
+        "exact_match_rate": 0.1,
+        "partial_match_avg": 0.9,
+        "execution_rate": 0.8,
+        "execution_accuracy": 0.375,
+        "pairwise_agreement": 0.1,
+        "avg_latency_s": 9.179
+      },
+      "kannada": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 0.69,
+        "execution_rate": 0.8,
+        "execution_accuracy": 0.125,
+        "pairwise_agreement": 0.1,
+        "avg_latency_s": 9.812
+      }
+    },
+    "deepseek-coder:6.7b": {
+      "english": {
+        "total_questions": 10,
+        "valid_sql_rate": 0.8,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 1.0,
+        "execution_rate": 0.8,
+        "execution_accuracy": 0.25,
+        "pairwise_agreement": 0.4,
+        "avg_latency_s": 6.98
+      },
+      "kanglish": {
+        "total_questions": 10,
+        "valid_sql_rate": 0.9,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 1.0,
+        "execution_rate": 0.9,
+        "execution_accuracy": 0.111,
+        "pairwise_agreement": 0.3,
+        "avg_latency_s": 6.075
+      },
+      "kannada": {
+        "total_questions": 10,
+        "valid_sql_rate": 0.9,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 0.2,
+        "execution_rate": 0.8,
+        "execution_accuracy": 0.0,
+        "pairwise_agreement": 0.0,
+        "avg_latency_s": 6.072
+      }
+    },
+    "gemma3:12b": {
+      "english": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 1.0,
+        "execution_rate": 0.9,
+        "execution_accuracy": 0.111,
+        "pairwise_agreement": 0.2,
+        "avg_latency_s": 12.823
+      },
+      "kanglish": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 0.9,
+        "execution_rate": 0.9,
+        "execution_accuracy": 0.0,
+        "pairwise_agreement": 0.3,
+        "avg_latency_s": 12.825
+      },
+      "kannada": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 1.0,
+        "execution_rate": 0.9,
+        "execution_accuracy": 0.222,
+        "pairwise_agreement": 0.0,
+        "avg_latency_s": 12.775
+      }
+    },
+    "llama3.1:8b": {
+      "english": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 1.0,
+        "execution_rate": 0.8,
+        "execution_accuracy": 0.25,
+        "pairwise_agreement": 0.4,
+        "avg_latency_s": 3.08
+      },
+      "kanglish": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 0.95,
+        "execution_rate": 0.9,
+        "execution_accuracy": 0.0,
+        "pairwise_agreement": 0.3,
+        "avg_latency_s": 2.791
+      },
+      "kannada": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 1.0,
+        "execution_rate": 0.9,
+        "execution_accuracy": 0.0,
+        "pairwise_agreement": 0.1,
+        "avg_latency_s": 2.795
+      }
+    },
+    "sqlcoder:7b": {
+      "english": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 0.98,
+        "execution_rate": 0.7,
+        "execution_accuracy": 0.143,
+        "pairwise_agreement": 0.4,
+        "avg_latency_s": 3.601
+      },
+      "kanglish": {
+        "total_questions": 10,
+        "valid_sql_rate": 0.9,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 0.75,
+        "execution_rate": 0.7,
+        "execution_accuracy": 0.0,
+        "pairwise_agreement": 0.1,
+        "avg_latency_s": 3.418
+      },
+      "kannada": {
+        "total_questions": 10,
+        "valid_sql_rate": 1.0,
+        "exact_match_rate": 0.0,
+        "partial_match_avg": 0.075,
+        "execution_rate": 0.7,
+        "execution_accuracy": 0.0,
+        "pairwise_agreement": 0.0,
+        "avg_latency_s": 2.61
+      }
+    }
+  },
+  "by_model": {
+    "qwen2.5-coder:7b": {
+      "total_questions": 30,
+      "valid_sql_rate": 0.967,
+      "exact_match_rate": 0.067,
+      "partial_match_avg": 0.863,
+      "execution_rate": 0.8,
+      "execution_accuracy": 0.25,
+      "pairwise_agreement": 0.2,
+      "avg_latency_s": 9.479
+    },
+    "deepseek-coder:6.7b": {
+      "total_questions": 30,
+      "valid_sql_rate": 0.867,
+      "exact_match_rate": 0.0,
+      "partial_match_avg": 0.733,
+      "execution_rate": 0.833,
+      "execution_accuracy": 0.12,
+      "pairwise_agreement": 0.233,
+      "avg_latency_s": 6.376
+    },
+    "gemma3:12b": {
+      "total_questions": 30,
+      "valid_sql_rate": 1.0,
+      "exact_match_rate": 0.0,
+      "partial_match_avg": 0.967,
+      "execution_rate": 0.9,
+      "execution_accuracy": 0.111,
+      "pairwise_agreement": 0.167,
+      "avg_latency_s": 12.807
+    },
+    "llama3.1:8b": {
+      "total_questions": 30,
+      "valid_sql_rate": 1.0,
+      "exact_match_rate": 0.0,
+      "partial_match_avg": 0.983,
+      "execution_rate": 0.867,
+      "execution_accuracy": 0.077,
+      "pairwise_agreement": 0.267,
+      "avg_latency_s": 2.889
+    },
+    "sqlcoder:7b": {
+      "total_questions": 30,
+      "valid_sql_rate": 0.967,
+      "exact_match_rate": 0.0,
+      "partial_match_avg": 0.602,
+      "execution_rate": 0.7,
+      "execution_accuracy": 0.048,
+      "pairwise_agreement": 0.167,
+      "avg_latency_s": 3.21
+    }
+  },
+  "by_language": {
+    "english": {
+      "total_questions": 50,
+      "valid_sql_rate": 0.96,
+      "exact_match_rate": 0.02,
+      "partial_match_avg": 0.996,
+      "execution_rate": 0.8,
+      "execution_accuracy": 0.2,
+      "pairwise_agreement": 0.36,
+      "avg_latency_s": 7.186
+    },
+    "kanglish": {
+      "total_questions": 50,
+      "valid_sql_rate": 0.94,
+      "exact_match_rate": 0.02,
+      "partial_match_avg": 0.9,
+      "execution_rate": 0.84,
+      "execution_accuracy": 0.095,
+      "pairwise_agreement": 0.22,
+      "avg_latency_s": 6.858
+    },
+    "kannada": {
+      "total_questions": 50,
+      "valid_sql_rate": 0.98,
+      "exact_match_rate": 0.0,
+      "partial_match_avg": 0.593,
+      "execution_rate": 0.82,
+      "execution_accuracy": 0.073,
+      "pairwise_agreement": 0.04,
+      "avg_latency_s": 6.813
+    }
+  },
+  "overall": {
+    "total_questions": 150,
+    "valid_sql_rate": 0.96,
+    "exact_match_rate": 0.013,
+    "partial_match_avg": 0.83,
+    "execution_rate": 0.82,
+    "execution_accuracy": 0.122,
+    "pairwise_agreement": 0.207,
+    "avg_latency_s": 6.952
+  }
+}

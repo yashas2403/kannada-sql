@@ -70,7 +70,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MODELS = [
     "qwen2.5-coder:7b",        # Qwen — best overall NL→SQL accuracy at 7B
     "deepseek-coder:6.7b",     # DeepSeek — strong SQL specialist
-    "gemma3:9b",               # Gemma — Google's OSS model
+    "gemma3:12b",              # Gemma — Google's OSS model
     "llama3.1:8b",             # Llama 3.1 — GPT-OSS representative
     "sqlcoder:7b",             # SQLCoder — Defog SQL specialist
 ]
@@ -121,84 +121,84 @@ def _create_sample_dataset(path: Path, n: int = SAMPLE_SIZE) -> None:
     samples = []
     templates = [
         {
-            "domain": "NAV",
-            "english":  "Show top {k} schemes by latest NAV value",
-            "kanglish": "Top {k} schemes NAV highest enu show madi",
-            "kannada":  "ಅತ್ಯಧಿಕ NAV ಮೌಲ್ಯದ {k} ಯೋಜನೆಗಳನ್ನು ತೋರಿಸಿ",
-            "gold_sql": "SELECT s.scheme_name, n.nav_value FROM schemes s JOIN nav_history n ON s.id = n.scheme_id ORDER BY n.nav_value DESC LIMIT {k};",
+            "domain": "Film",
+            "english":  "How many films are there for each rating?",
+            "kanglish": "Prati rating ge eshtu films ive count madi",
+            "kannada":  "ಪ್ರತಿ ರೇಟಿಂಗ್‌ಗೆ ಎಷ್ಟು ಚಲನಚಿತ್ರಗಳಿವೆ?",
+            "gold_sql": "SELECT f.rating, COUNT(*) AS film_count FROM film f GROUP BY f.rating ORDER BY film_count DESC LIMIT 20;",
             "difficulty": "easy",
         },
         {
-            "domain": "AUM",
-            "english":  "List all equity schemes with AUM greater than 1000 crore",
-            "kanglish": "Equity schemes AUM 1000 crore ge hechchu iru list madi",
-            "kannada":  "1000 ಕೋಟಿಗಿಂತ ಹೆಚ್ಚು AUM ಇರುವ ಇಕ್ವಿಟಿ ಯೋಜನೆಗಳು",
-            "gold_sql": "SELECT scheme_name, aum FROM v_scheme_aum WHERE category = 'Equity' AND aum > 1000 LIMIT 20;",
+            "domain": "Category",
+            "english":  "Show the number of films in each category sorted by highest count",
+            "kanglish": "Prati category li eshtu films ive highest count prakaara sort madi show madi",
+            "kannada":  "ಪ್ರತಿ ವರ್ಗದಲ್ಲಿರುವ ಚಲನಚಿತ್ರಗಳ ಸಂಖ್ಯೆಯನ್ನು ಹೆಚ್ಚಿನಿಂದ ಕಡಿಮೆಗೆ ತೋರಿಸಿ",
+            "gold_sql": "SELECT c.name AS category_name, COUNT(fc.film_id) AS film_count FROM category c JOIN film_category fc ON c.category_id = fc.category_id GROUP BY c.name ORDER BY film_count DESC LIMIT 20;",
             "difficulty": "easy",
         },
         {
-            "domain": "SIP",
-            "english":  "Show all active SIP mandates due this month",
-            "kanglish": "This month due aagiruva active SIP mandates show madi",
-            "kannada":  "ಈ ತಿಂಗಳು ಡ್ಯೂ ಆಗುವ ಸಕ್ರಿಯ SIP ಮ್ಯಾಂಡೇಟ್‌ಗಳು",
-            "gold_sql": "SELECT * FROM mandates WHERE mandate_type = 'SIP' AND status = 'active' AND EXTRACT(MONTH FROM next_debit_date) = EXTRACT(MONTH FROM CURRENT_DATE) LIMIT 20;",
+            "domain": "Customer",
+            "english":  "How many active customers are there?",
+            "kanglish": "Eshtu active customers iddare count madi",
+            "kannada":  "ಎಷ್ಟು ಸಕ್ರಿಯ ಗ್ರಾಹಕರಿದ್ದಾರೆ?",
+            "gold_sql": "SELECT COUNT(*) AS active_customers FROM customer c WHERE c.activebool = TRUE LIMIT 20;",
+            "difficulty": "easy",
+        },
+        {
+            "domain": "Film",
+            "english":  "List all G-rated films shorter than 50 minutes",
+            "kanglish": "50 minutes ginta kadime length iruva G rating films list madi",
+            "kannada":  "50 ನಿಮಿಷಗಳಿಗಿಂತ ಕಡಿಮೆ ಅವಧಿಯ G ರೇಟಿಂಗ್ ಚಲನಚಿತ್ರಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಿ",
+            "gold_sql": "SELECT f.title, f.length FROM film f WHERE f.rating = 'G' AND f.length < 50 ORDER BY f.title ASC LIMIT 20;",
+            "difficulty": "easy",
+        },
+        {
+            "domain": "Rental",
+            "english":  "How many rentals have not been returned yet?",
+            "kanglish": "Innu return aagada rentals eshtu ive?",
+            "kannada":  "ಇನ್ನೂ ಹಿಂತಿರುಗಿಸದ ಬಾಡಿಗೆಗಳು ಎಷ್ಟು ಇವೆ?",
+            "gold_sql": "SELECT COUNT(*) AS unreturned_rentals FROM rental r WHERE r.return_date IS NULL LIMIT 20;",
+            "difficulty": "easy",
+        },
+        {
+            "domain": "Payment",
+            "english":  "Show the total payment amount collected by each staff member",
+            "kanglish": "Prati staff member collect maadida total payment amount eshtu show madi",
+            "kannada":  "ಪ್ರತಿ ಸಿಬ್ಬಂದಿ ಸಂಗ್ರಹಿಸಿದ ಒಟ್ಟು ಪಾವತಿ ಮೊತ್ತವನ್ನು ತೋರಿಸಿ",
+            "gold_sql": "SELECT s.staff_id, s.first_name, s.last_name, SUM(p.amount) AS total_amount FROM staff s JOIN payment p ON s.staff_id = p.staff_id GROUP BY s.staff_id, s.first_name, s.last_name ORDER BY total_amount DESC LIMIT 20;",
             "difficulty": "medium",
         },
         {
-            "domain": "Investor",
-            "english":  "What is the total portfolio value for investor with PAN ABCDE1234F?",
-            "kanglish": "PAN ABCDE1234F investor portfolio value total enu?",
-            "kannada":  "PAN ABCDE1234F ಹೊಂದಿರುವ ಹೂಡಿಕೆದಾರರ ಒಟ್ಟು ಪೋರ್ಟ್ಫೋಲಿಯೊ ಮೌಲ್ಯ ಎಷ್ಟು?",
-            "gold_sql": "SELECT i.pan, SUM(h.current_value) AS total_value FROM investors i JOIN folios f ON i.id = f.investor_id JOIN holdings h ON f.id = h.folio_id WHERE i.pan = 'ABCDE1234F' GROUP BY i.pan LIMIT 20;",
+            "domain": "Customer",
+            "english":  "Show the top {k} customers by total payment amount",
+            "kanglish": "Total payment amount prakaara top {k} customers yaru show madi",
+            "kannada":  "ಒಟ್ಟು ಪಾವತಿ ಮೊತ್ತದ ಪ್ರಕಾರ ಟಾಪ್ {k} ಗ್ರಾಹಕರನ್ನು ತೋರಿಸಿ",
+            "gold_sql": "SELECT c.customer_id, c.first_name, c.last_name, SUM(p.amount) AS total_paid FROM customer c JOIN payment p ON c.customer_id = p.customer_id GROUP BY c.customer_id, c.first_name, c.last_name ORDER BY total_paid DESC LIMIT {k};",
             "difficulty": "medium",
         },
         {
-            "domain": "NAV",
-            "english":  "Which schemes had negative NAV movement in the last 30 days?",
-            "kanglish": "Last 30 days li NAV negative agi move aada schemes yavu?",
-            "kannada":  "ಕಳೆದ 30 ದಿನಗಳಲ್ಲಿ ನಕಾರಾತ್ಮಕ NAV ಚಲನೆ ಇದ್ದ ಯೋಜನೆಗಳು ಯಾವುವು?",
-            "gold_sql": "SELECT s.scheme_name, n.nav_value, n.nav_date FROM schemes s JOIN nav_history n ON s.id = n.scheme_id WHERE n.nav_date >= CURRENT_DATE - INTERVAL '30 days' AND n.nav_value < LAG(n.nav_value) OVER (PARTITION BY n.scheme_id ORDER BY n.nav_date) LIMIT 20;",
+            "domain": "Actor",
+            "english":  "List the top {k} actors who have acted in the most films",
+            "kanglish": "Jasti films li act maadida top {k} actors list madi",
+            "kannada":  "ಅತಿ ಹೆಚ್ಚು ಚಲನಚಿತ್ರಗಳಲ್ಲಿ ನಟಿಸಿದ ಟಾಪ್ {k} ನಟರನ್ನು ಪಟ್ಟಿ ಮಾಡಿ",
+            "gold_sql": "SELECT a.actor_id, a.first_name, a.last_name, COUNT(fa.film_id) AS film_count FROM actor a JOIN film_actor fa ON a.actor_id = fa.actor_id GROUP BY a.actor_id, a.first_name, a.last_name ORDER BY film_count DESC LIMIT {k};",
+            "difficulty": "medium",
+        },
+        {
+            "domain": "Geography",
+            "english":  "Show the top {k} countries with the highest number of customers",
+            "kanglish": "Jasti customers iruva top {k} countries show madi",
+            "kannada":  "ಅತಿ ಹೆಚ್ಚು ಗ್ರಾಹಕರನ್ನು ಹೊಂದಿರುವ ಟಾಪ್ {k} ದೇಶಗಳನ್ನು ತೋರಿಸಿ",
+            "gold_sql": "SELECT co.country, COUNT(cu.customer_id) AS customer_count FROM customer cu JOIN address a ON cu.address_id = a.address_id JOIN city ci ON a.city_id = ci.city_id JOIN country co ON ci.country_id = co.country_id GROUP BY co.country ORDER BY customer_count DESC LIMIT {k};",
             "difficulty": "hard",
         },
         {
-            "domain": "Returns",
-            "english":  "Show XIRR for all folios of investor ABCDE1234F",
-            "kanglish": "Investor ABCDE1234F ra ella folios XIRR show madi",
-            "kannada":  "ABCDE1234F ಹೂಡಿಕೆದಾರರ ಎಲ್ಲಾ ಫೋಲಿಯೊಗಳ XIRR ತೋರಿಸಿ",
-            "gold_sql": "SELECT f.folio_number, h.xirr FROM folios f JOIN holdings h ON f.id = h.folio_id JOIN investors i ON f.investor_id = i.id WHERE i.pan = 'ABCDE1234F' LIMIT 20;",
-            "difficulty": "medium",
-        },
-        {
-            "domain": "Transactions",
-            "english":  "List all redemption transactions in the last 7 days",
-            "kanglish": "Last 7 days li aaada ella redemption transactions list madi",
-            "kannada":  "ಕಳೆದ 7 ದಿನಗಳಲ್ಲಿ ನಡೆದ ಎಲ್ಲಾ ರಿಡೆಂಪ್ಷನ್ ವ್ಯವಹಾರಗಳು",
-            "gold_sql": "SELECT * FROM transactions WHERE transaction_type = 'Redemption' AND transaction_date >= CURRENT_DATE - INTERVAL '7 days' LIMIT 20;",
-            "difficulty": "easy",
-        },
-        {
-            "domain": "FundHouse",
-            "english":  "Show total AUM per fund house sorted by highest AUM",
-            "kanglish": "Fund house prati total AUM highest ninda sort madi show madi",
-            "kannada":  "ಪ್ರತಿ ಫಂಡ್ ಹೌಸ್‌ನ ಒಟ್ಟು AUM ಅನ್ನು ಹೆಚ್ಚಿನಿಂದ ಕಡಿಮೆಗೆ ತೋರಿಸಿ",
-            "gold_sql": "SELECT fh.name, SUM(va.aum) AS total_aum FROM fund_houses fh JOIN schemes s ON s.fund_house_id = fh.id JOIN v_scheme_aum va ON va.scheme_id = s.id GROUP BY fh.name ORDER BY total_aum DESC LIMIT 20;",
-            "difficulty": "medium",
-        },
-        {
-            "domain": "NAV",
-            "english":  "What was the NAV of scheme 'HDFC Top 100' on 2024-01-15?",
-            "kanglish": "'HDFC Top 100' scheme NAV 2024-01-15 date li enu itu?",
-            "kannada":  "'HDFC Top 100' ಯೋಜನೆಯ 2024-01-15 ದಿನದ NAV ಏನು?",
-            "gold_sql": "SELECT s.scheme_name, n.nav_value, n.nav_date FROM schemes s JOIN nav_history n ON s.id = n.scheme_id WHERE s.scheme_name ILIKE '%HDFC Top 100%' AND n.nav_date = '2024-01-15' LIMIT 20;",
-            "difficulty": "easy",
-        },
-        {
-            "domain": "Investor",
-            "english":  "How many investors have completed KYC?",
-            "kanglish": "Yeshtu investors KYC complete maadidraru?",
-            "kannada":  "ಎಷ್ಟು ಹೂಡಿಕೆದಾರರು KYC ಪೂರ್ಣಗೊಳಿಸಿದ್ದಾರೆ?",
-            "gold_sql": "SELECT COUNT(*) AS kyc_completed FROM investors WHERE kyc_status = 'verified' LIMIT 20;",
-            "difficulty": "easy",
+            "domain": "Revenue",
+            "english":  "What are the top 5 film categories by total rental revenue?",
+            "kanglish": "Total rental revenue prakaara top 5 film categories yavu?",
+            "kannada":  "ಒಟ್ಟು ಬಾಡಿಗೆ ಆದಾಯದ ಪ್ರಕಾರ ಟಾಪ್ 5 ಚಲನಚಿತ್ರ ವರ್ಗಗಳು ಯಾವುವು?",
+            "gold_sql": "SELECT c.name AS category_name, SUM(p.amount) AS total_revenue FROM category c JOIN film_category fc ON c.category_id = fc.category_id JOIN inventory i ON fc.film_id = i.film_id JOIN rental r ON i.inventory_id = r.inventory_id JOIN payment p ON r.rental_id = p.rental_id GROUP BY c.name ORDER BY total_revenue DESC LIMIT 5;",
+            "difficulty": "hard",
         },
     ]
 
@@ -218,7 +218,7 @@ def _create_sample_dataset(path: Path, n: int = SAMPLE_SIZE) -> None:
         json.dump(samples, f, ensure_ascii=False, indent=2)
 
     print(f"✓ Sample dataset created → {path}")
-    print(f"  {n} questions across domains: NAV, AUM, SIP, Investor, Transactions, FundHouse")
+    print(f"  {n} questions across domains: Film, Category, Customer, Rental, Payment, Actor, Geography, Revenue")
     print(f"\n  ⚠️  IMPORTANT: Verify / update gold_sql in {path}")
     print(f"      Run: python benchmark_runner.py --export-csv benchmark/data/sample.csv")
     print(f"      Then fill in gold_sql in the CSV and import back.")

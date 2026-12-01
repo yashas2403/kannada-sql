@@ -72,10 +72,10 @@ MODEL_CATALOGUE: Dict[str, dict] = {
         "num_predict":  512,
     },
     # ── Gemma family ───────────────────────────────────────────────────
-    "gemma3:9b": {
-        "display_name": "Gemma 3 9B",
+    "gemma3:12b": {
+        "display_name": "Gemma 3 12B",
         "family":       "Gemma",
-        "vram_gb":      5.5,
+        "vram_gb":      7.5,
         "num_ctx":      8192,
         "num_predict":  512,
     },
@@ -149,7 +149,7 @@ class ModelRunner:
     Usage
     -----
     runner = ModelRunner(
-        models=["qwen2.5-coder:7b", "deepseek-coder:6.7b", "gemma3:9b"],
+        models=["qwen2.5-coder:7b", "deepseek-coder:6.7b", "gemma3:12b"],
         schema_description=sa.generate_schema_description(),
         ollama_base_url="http://localhost:11434",
     )

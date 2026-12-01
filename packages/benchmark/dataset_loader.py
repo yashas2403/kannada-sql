@@ -10,12 +10,12 @@ Expected JSON schema  (benchmark/data/questions.json):
 [
   {
     "id": "Q001",
-    "domain": "NAV",
+    "domain": "Film",
     "difficulty": "easy",
-    "english":   "Show top 10 schemes by latest NAV value",
-    "kanglish":  "Top 10 schemes NAV enu",
-    "kannada":   "ಅತ್ಯಧಿಕ NAV ಮೌಲ್ಯದ 10 ಯೋಜನೆಗಳನ್ನು ತೋರಿಸಿ",
-    "gold_sql":  "SELECT s.scheme_name, n.nav_value FROM schemes s JOIN nav_history n ON ... LIMIT 10;",
+    "english":   "How many films are there for each rating?",
+    "kanglish":  "Prati rating ge eshtu films ive count madi",
+    "kannada":   "ಪ್ರತಿ ರೇಟಿಂಗ್‌ಗೆ ಎಷ್ಟು ಚಲನಚಿತ್ರಗಳಿವೆ?",
+    "gold_sql":  "SELECT f.rating, COUNT(*) AS film_count FROM film f GROUP BY f.rating ORDER BY film_count DESC LIMIT 20;",
     "notes":     "Optional free-text note"
   },
   ...
