@@ -157,22 +157,40 @@ class ModelRunner:
     """
 
     # Shared prompt template — identical for all models
-    PROMPT_TEMPLATE = """You are a PostgreSQL expert. Generate a valid SQL SELECT query for the given question.
+    PROMPT_TEMPLATE = """You are a PostgreSQL expert. Convert the user's question (which may be in English, Kanglish/code-mixed Kannada-English, or Kannada script) into a valid PostgreSQL SELECT query using ONLY the tables and columns in the schema below.
 
 Database Schema:
 {schema}
 
 RULES:
-- Output ONLY the SQL query. No explanation. No markdown. No commentary.
-- Use only SELECT statements.
+- Output ONLY the SQL query. No explanation, no markdown fences, no commentary.
+- Use only SELECT statements (or WITH ... SELECT).
+- Double-check every table alias and column name against the CREATE TABLE schema above.
 - Do NOT access: users, roles, permissions, tenants, audit_logs, refresh_tokens, sessions.
-- Use table aliases. Add LIMIT 20 if no limit is specified.
-- Handle NULL values with COALESCE or IS NOT NULL where appropriate.
-- If you cannot answer, output exactly: BLOCKED_QUERY
+- Use LIMIT 20 if the question does not specify a row count.
+- Handle NULL values with IS NULL / IS NOT NULL / COALESCE where appropriate.
+- If the question cannot be answered from the schema, output exactly: BLOCKED_QUERY
 
 Question: {question}
 
 SQL:"""
+
+    REPAIR_TEMPLATE = """The PostgreSQL query you generated failed with an error. Fix the SQL using ONLY tables and columns from the schema.
+
+Database Schema:
+{schema}
+
+Original Question: {question}
+Failed SQL: {failed_sql}
+PostgreSQL Error: {pg_error}
+
+Output ONLY the corrected PostgreSQL SELECT query (no explanation, no markdown):"""
+
+    TRANSLATE_TEMPLATE = """Translate the following database question (in Kannada or Kanglish/code-mixed Kannada-English) into clear, concise English while preserving all numbers, names, and technical terms exactly. Output ONLY the English translation.
+
+Question: {question}
+
+English translation:"""
 
     def __init__(
         self,
@@ -180,6 +198,9 @@ SQL:"""
         schema_description:  str,
         ollama_base_url:     str = "http://localhost:11434",
         user_role:           str = "analyst",
+        query_executor=None,
+        enable_repair:       bool = False,
+        translator_model:    Optional[str] = None,
     ):
         """
         Args:
@@ -187,12 +208,21 @@ SQL:"""
             schema_description: Pre-generated schema text from SchemaAnalyzer.
             ollama_base_url:    Ollama server URL.
             user_role:          Role for security-layer validation.
+            query_executor:     Optional QueryExecutor for 1-step error-guided repair.
+            enable_repair:      If True and query_executor is set, retry once on PG error.
+            translator_model:   Optional Ollama tag (e.g. 'gemma3:12b') to normalise
+                                non-English questions into English before SQL generation.
         """
         self.models             = models
         self.schema_description = schema_description
         self.ollama_base_url    = ollama_base_url
         self.user_role          = user_role
+        self.query_executor     = query_executor
+        self.enable_repair      = enable_repair and (query_executor is not None)
+        self.translator_model   = translator_model
         self.prompt_tmpl        = ChatPromptTemplate.from_template(self.PROMPT_TEMPLATE)
+        self.repair_tmpl        = ChatPromptTemplate.from_template(self.REPAIR_TEMPLATE)
+        self.translate_tmpl     = ChatPromptTemplate.from_template(self.TRANSLATE_TEMPLATE)
 
         # Reuse SQLGenerator only for its validation + cleaning logic
         # (we bypass its own LLM and call each model directly)
@@ -203,6 +233,7 @@ SQL:"""
 
         # Build one ChatOllama client per model (lazy — loaded on first use)
         self._llm_cache: Dict[str, ChatOllama] = {}
+        self._translation_cache: Dict[str, str] = {}
 
     # ------------------------------------------------------------------
     def _get_llm(self, model_tag: str) -> ChatOllama:
@@ -238,6 +269,45 @@ SQL:"""
             return "", round(time.time() - t0, 3), str(exc)
 
     # ------------------------------------------------------------------
+    def _translate_question(self, question_text: str, language: str) -> str:
+        """Translate non-English questions into English using translator_model (cached)."""
+        if not self.translator_model or language.lower() == "english":
+            return question_text
+        cache_key = f"{language}:{question_text}"
+        if cache_key in self._translation_cache:
+            return self._translation_cache[cache_key]
+        try:
+            llm = self._get_llm(self.translator_model)
+            prompt = self.translate_tmpl.format(question=question_text)
+            resp = llm.invoke(prompt)
+            translated = (resp.content or "").strip()
+            if translated:
+                self._translation_cache[cache_key] = translated
+                return translated
+        except Exception as exc:
+            logger.warning(f"Translation fallback to original ({exc})")
+        return question_text
+
+    # ------------------------------------------------------------------
+    def _repair_sql(
+        self, model_tag: str, question_text: str, failed_sql: str, pg_error: str
+    ) -> Tuple[str, float, Optional[str]]:
+        """Attempt one error-guided SQL fix using PostgreSQL's error message."""
+        llm = self._get_llm(model_tag)
+        prompt = self.repair_tmpl.format(
+            schema=self.schema_description,
+            question=question_text,
+            failed_sql=failed_sql,
+            pg_error=pg_error,
+        )
+        t0 = time.time()
+        try:
+            resp = llm.invoke(prompt)
+            return (resp.content or "").strip(), round(time.time() - t0, 3), None
+        except Exception as exc:
+            return "", round(time.time() - t0, 3), str(exc)
+
+    # ------------------------------------------------------------------
     def run_one(
         self,
         question_id:   str,
@@ -252,7 +322,8 @@ SQL:"""
         meta       = MODEL_CATALOGUE.get(model_tag, {})
         model_name = meta.get("display_name", model_tag)
 
-        raw, latency, error = self._infer(model_tag, question_text)
+        effective_question = self._translate_question(question_text, language)
+        raw, latency, error = self._infer(model_tag, effective_question)
 
         if error:
             return ModelResult(
@@ -279,14 +350,33 @@ SQL:"""
 
         # Run full 9-layer security validation
         validation = self._validator.validate_sql(
-            cleaned, original_question=question_text, role=self.user_role
+            cleaned, original_question=effective_question, role=self.user_role
         )
+
+        # Optional 1-step execution-guided repair on PostgreSQL error
+        if self.enable_repair and validation["valid"] and self.query_executor is not None:
+            exec_res = self.query_executor.execute_query(cleaned)
+            if not exec_res.get("success") and exec_res.get("error"):
+                rep_raw, rep_lat, rep_err = self._repair_sql(
+                    model_tag, effective_question, cleaned, exec_res["error"]
+                )
+                latency = round(latency + rep_lat, 3)
+                if not rep_err and rep_raw:
+                    rep_cleaned = self._validator._clean_sql(rep_raw)
+                    if rep_cleaned:
+                        rep_val = self._validator.validate_sql(
+                            rep_cleaned, original_question=effective_question, role=self.user_role
+                        )
+                        if rep_val["valid"]:
+                            cleaned = rep_cleaned
+                            validation = rep_val
+                            raw = f"{raw}\n-- [REPAIRED] --\n{rep_raw}"
 
         return ModelResult(
             question_id=question_id, language=language,
             model_tag=model_tag, model_name=model_name,
             question_text=question_text,
-            generated_sql=cleaned if validation["valid"] else cleaned,
+            generated_sql=cleaned,
             is_valid_sql=validation["valid"],
             validation_error=validation.get("error"),
             latency_seconds=latency, error=None, raw_response=raw,
@@ -319,6 +409,34 @@ SQL:"""
         return results
 
     # ------------------------------------------------------------------
+    def run_all(
+        self,
+        questions: List,
+        languages: List[str],
+    ) -> List[ModelResult]:
+        """
+        Run all (model × question × language) combinations, grouped by model so
+        each Ollama model stays loaded in GPU VRAM instead of thrashing per question.
+        """
+        results: List[ModelResult] = []
+        for m_idx, model_tag in enumerate(self.models, 1):
+            meta = MODEL_CATALOGUE.get(model_tag, {})
+            name = meta.get("display_name", model_tag)
+            print(f"\n🤖 [{m_idx}/{len(self.models)}] Model: {name} ({model_tag})")
+            for q in questions:
+                for language in languages:
+                    q_text = q.get_text(language)
+                    print(
+                        f"  [{q.id}] lang={language:<10} ",
+                        end="", flush=True,
+                    )
+                    result = self.run_one(q.id, q_text, language, model_tag)
+                    status = "✓" if result.is_valid_sql else "✗"
+                    print(f"{status}  {result.latency_seconds:.1f}s")
+                    results.append(result)
+        return results
+
+    # ------------------------------------------------------------------
     def check_models_available(self) -> Dict[str, bool]:
         """
         Quick ping of each model — returns {model_tag: is_available}.
@@ -329,7 +447,7 @@ SQL:"""
             try:
                 llm = self._get_llm(model_tag)
                 resp = llm.invoke("Reply OK")
-                availability[model_tag] = "ok" in (resp.content or "").lower() or True
+                availability[model_tag] = bool((resp.content or "").strip())
             except Exception:
                 availability[model_tag] = False
         return availability

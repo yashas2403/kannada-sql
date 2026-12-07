@@ -210,37 +210,115 @@ class SchemaAnalyzer:
         self.schema_cache = schema_info
         return schema_info
     
-    def generate_schema_description(self) -> str:
+    def _get_enum_or_sample_values(self, table_name: str, column_name: str, data_type: str) -> List[str]:
+        """Return distinct sample/enum values for low-cardinality categorical or enum columns."""
+        if not self.connection:
+            self.connect()
+        try:
+            with self.connection.cursor() as cursor:
+                if data_type == 'USER-DEFINED':
+                    cursor.execute(
+                        f"SELECT DISTINCT {column_name}::text FROM {table_name} "
+                        f"WHERE {column_name} IS NOT NULL ORDER BY 1 LIMIT 10;"
+                    )
+                    return [str(r[0]).strip() for r in cursor.fetchall()]
+
+                # Only inspect small categorical / boolean / status / flag columns
+                col_lower = column_name.lower()
+                if data_type == 'boolean' or any(
+                    hint in col_lower for hint in ('rating', 'status', 'type', 'category', 'active', 'name')
+                ):
+                    cursor.execute(
+                        f"SELECT DISTINCT {column_name}::text FROM {table_name} "
+                        f"WHERE {column_name} IS NOT NULL LIMIT 13;"
+                    )
+                    vals = [str(r[0]).strip() for r in cursor.fetchall()]
+                    if 0 < len(vals) <= 12:
+                        return sorted(vals)
+        except Exception:
+            if self.connection:
+                self.connection.rollback()
+        return []
+
+    def generate_schema_description(self, include_samples: bool = True, ddl_format: bool = True) -> str:
         """
-        Generate natural language description of database schema for LLM
-        
+        Generate database schema description for LLM consumption.
+
+        Args:
+            include_samples (bool): Include distinct sample values for categorical/enum columns.
+            ddl_format (bool): Format tables as CREATE TABLE DDL (preferred by code LLMs).
+
         Returns:
-            str: Human-readable schema description
+            str: Schema description string
         """
         schema_info = self.get_schema_info()
-        
+
+        fk_by_table: Dict[str, List[Dict]] = {}
+        for fk in schema_info['relationships']:
+            fk_by_table.setdefault(fk['from_table'], []).append(fk)
+
+        if ddl_format:
+            parts = [f"-- PostgreSQL Database: {schema_info['database']} ({len(schema_info['tables'])} tables)\n"]
+            for table_name, table_info in schema_info['tables'].items():
+                col_lines = []
+                for col in table_info['columns']:
+                    col_name = col['column_name']
+                    dtype = col['data_type']
+                    null_str = "" if col['is_nullable'] == 'YES' else " NOT NULL"
+                    comment = ""
+                    if include_samples:
+                        samples = self._get_enum_or_sample_values(table_name, col_name, dtype)
+                        if samples:
+                            quoted = ", ".join(repr(s) for s in samples[:8])
+                            suffix = ", ..." if len(samples) > 8 else ""
+                            comment = f"  -- values: {quoted}{suffix}"
+                    col_lines.append(f"    {col_name} {dtype}{null_str},{comment}")
+
+                if table_info['primary_keys']:
+                    pk_str = ', '.join(table_info['primary_keys'])
+                    col_lines.append(f"    PRIMARY KEY ({pk_str}),")
+                for fk in fk_by_table.get(table_name, []):
+                    col_lines.append(
+                        f"    FOREIGN KEY ({fk['from_column']}) REFERENCES {fk['to_table']}({fk['to_column']}),"
+                    )
+
+                # Strip trailing comma on last constraint/column line
+                if col_lines:
+                    last = col_lines[-1]
+                    if ',' in last:
+                        idx = last.rfind(',')
+                        col_lines[-1] = last[:idx] + last[idx + 1:]
+
+                parts.append(f"CREATE TABLE {table_name} (\n" + "\n".join(col_lines) + "\n);\n")
+            return "\n".join(parts)
+
         description_parts = [
             f"Database: {schema_info['database']}",
             f"\nTables ({len(schema_info['tables'])}):\n"
         ]
-        
+
         # Describe each table
         for table_name, table_info in schema_info['tables'].items():
             description_parts.append(f"\n{table_name}:")
-            
+
             # Primary keys
             if table_info['primary_keys']:
                 pk_str = ', '.join(table_info['primary_keys'])
                 description_parts.append(f"  Primary Key: {pk_str}")
-            
+
             # Columns
             description_parts.append("  Columns:")
             for col in table_info['columns']:
                 nullable = "NULL" if col['is_nullable'] == 'YES' else "NOT NULL"
+                sample_hint = ""
+                if include_samples:
+                    samples = self._get_enum_or_sample_values(table_name, col['column_name'], col['data_type'])
+                    if samples:
+                        sample_hint = f" [values: {', '.join(repr(s) for s in samples[:8])}]"
                 description_parts.append(
-                    f"    - {col['column_name']} ({col['data_type']}, {nullable})"
+                    f"    - {col['column_name']} ({col['data_type']}, {nullable}){sample_hint}"
                 )
-        
+
         # Describe relationships
         if schema_info['relationships']:
             description_parts.append("\n\nRelationships (Foreign Keys):")
@@ -249,7 +327,7 @@ class SchemaAnalyzer:
                     f"  - {fk['from_table']}.{fk['from_column']} → "
                     f"{fk['to_table']}.{fk['to_column']}"
                 )
-        
+
         return '\n'.join(description_parts)
     
     def get_sample_data(self, table_name: str, limit: int = 3) -> List[Dict]:

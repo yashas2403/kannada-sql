@@ -286,12 +286,12 @@ function setupSQLFeatures() {
         sqlCodeContainer.textContent = data.sql;
         sqlExplanationContainer.textContent = data.explanation;
 
-        const hasMore = data.has_more ? ` (showing first ${data.max_rows})` : '';
+        const hasMore = data.has_more ? ` (more rows available)` : '';
         sqlResultsInfo.textContent = `${data.row_count} row(s) returned${hasMore} • Execution time: ${data.execution_time}s`;
 
         if (data.results && data.results.length > 0) {
-            const table = createResultsTable(data.results, data.columns);
-            sqlTableContainer.innerHTML = table;
+            sqlTableContainer.innerHTML = '';
+            sqlTableContainer.appendChild(createResultsTable(data.results, data.columns));
         } else {
             sqlTableContainer.innerHTML = '<p class="no-results"><i class="fas fa-info-circle"></i> No results found</p>';
         }
@@ -301,28 +301,38 @@ function setupSQLFeatures() {
     }
 
     function createResultsTable(rows, columns) {
-        if (!rows || rows.length === 0) {
-            return '<p class="no-results"><i class="fas fa-info-circle"></i> No results found</p>';
-        }
+        const table = document.createElement('table');
+        table.className = 'results-table';
 
-        let html = '<table class="results-table"><thead><tr>';
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
         columns.forEach(col => {
-            html += `<th>${col}</th>`;
+            const th = document.createElement('th');
+            th.textContent = col;
+            headRow.appendChild(th);
         });
-        html += '</tr></thead><tbody>';
+        thead.appendChild(headRow);
+        table.appendChild(thead);
 
+        const tbody = document.createElement('tbody');
         rows.forEach(row => {
-            html += '<tr>';
+            const tr = document.createElement('tr');
             columns.forEach(col => {
+                const td = document.createElement('td');
                 const value = row[col];
-                const displayValue = value === null ? '<em>NULL</em>' : value;
-                html += `<td>${displayValue}</td>`;
+                if (value === null || value === undefined) {
+                    const em = document.createElement('em');
+                    em.textContent = 'NULL';
+                    td.appendChild(em);
+                } else {
+                    td.textContent = String(value);
+                }
+                tr.appendChild(td);
             });
-            html += '</tr>';
+            tbody.appendChild(tr);
         });
-
-        html += '</tbody></table>';
-        return html;
+        table.appendChild(tbody);
+        return table;
     }
 
     async function viewDatabaseSchema() {
@@ -452,10 +462,10 @@ function assignRole(userId, username) {
     });
 }
 
-function copySQLToClipboard() {
+function copySQLToClipboard(btn) {
     const sql = document.getElementById('sqlCodeContainer').textContent;
     navigator.clipboard.writeText(sql).then(() => {
-        const btn = event.target;
+        if (!btn) return;
         const originalHTML = btn.innerHTML;
         btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
         btn.classList.add('success');

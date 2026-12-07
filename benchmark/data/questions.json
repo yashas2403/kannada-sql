@@ -33,9 +33,9 @@
     "id": "Q004",
     "domain": "Film",
     "difficulty": "easy",
-    "english": "List all G-rated films shorter than 50 minutes",
-    "kanglish": "50 minutes ginta kadime length iruva G rating films list madi",
-    "kannada": "50 ನಿಮಿಷಗಳಿಗಿಂತ ಕಡಿಮೆ ಅವಧಿಯ G ರೇಟಿಂಗ್ ಚಲನಚಿತ್ರಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಿ",
+    "english": "List the title and length of all G-rated films shorter than 50 minutes",
+    "kanglish": "50 minutes ginta kadime length iruva G rating films title mattu length list madi",
+    "kannada": "50 ನಿಮಿಷಗಳಿಗಿಂತ ಕಡಿಮೆ ಅವಧಿಯ G ರೇಟಿಂಗ್ ಚಲನಚಿತ್ರಗಳ ಶೀರ್ಷಿಕೆ ಮತ್ತು ಅವಧಿಯನ್ನು ಪಟ್ಟಿ ಮಾಡಿ",
     "gold_sql": "SELECT f.title, f.length FROM film f WHERE f.rating = 'G' AND f.length < 50 ORDER BY f.title ASC LIMIT 20;",
     "notes": "Tests multi-condition WHERE filter on enum rating and numeric length"
   },
