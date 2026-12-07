@@ -3,31 +3,10 @@
  */
 
 (function () {
-    const TOKEN_KEY = 'nl2sql_access_token';
     const BACKEND_URL_KEY = 'nl2sql_backend_url';
     const TRANSLATE_API_KEY_STORAGE = 'nl2sql_google_translate_key';
 
     const SAMPLE_QUESTIONS = [
-        {
-            id: 'MF001',
-            domain: 'Mutual Funds',
-            difficulty: 'easy',
-            english: 'List all active mutual fund schemes with their AMC name and scheme type',
-            kanglish: 'Ella active mutual fund schemes mattu avugala AMC name, scheme type list madi',
-            kannada: 'ಎಲ್ಲಾ ಸಕ್ರಿಯ ಮ್ಯೂಚುವಲ್ ಫಂಡ್ ಯೋಜನೆಗಳನ್ನು ಅವುಗಳ AMC ಹೆಸರು ಮತ್ತು ಯೋಜನೆಯ ಪ್ರಕಾರದೊಂದಿಗೆ ಪಟ್ಟಿ ಮಾಡಿ',
-            gold_sql:
-                'SELECT s.scheme_name, fh.amc_name, s.scheme_type FROM schemes s JOIN fund_houses fh ON s.fund_house_id = fh.id WHERE s.is_active = TRUE ORDER BY s.scheme_name ASC LIMIT 20;',
-        },
-        {
-            id: 'MF002',
-            domain: 'Mutual Funds',
-            difficulty: 'medium',
-            english: 'Show the top 10 investors by total current market value across their holdings',
-            kanglish: 'Holdings li total current value prakaara top 10 investors yaru show madi',
-            kannada: 'ಹೋಲ್ಡಿಂಗ್‌ಗಳಲ್ಲಿ ಒಟ್ಟು ಪ್ರಸ್ತುತ ಮೌಲ್ಯದ ಪ್ರಕಾರ ಟಾಪ್ 10 ಹೂಡಿಕೆದಾರರನ್ನು ತೋರಿಸಿ',
-            gold_sql:
-                'SELECT i.id, i.full_name, SUM(h.current_value) AS total_value FROM investors i JOIN folios f ON i.id = f.investor_id JOIN holdings h ON f.id = h.folio_id GROUP BY i.id, i.full_name ORDER BY total_value DESC LIMIT 10;',
-        },
         {
             id: 'Q001',
             domain: 'Film (questions.json)',
@@ -51,11 +30,12 @@
     ];
 
     const state = {
-        mode: 'translator', // 'translator' | 'llm'
-        token: localStorage.getItem(TOKEN_KEY) || '',
-        user: null,
+        mode: 'llm', // 'translator' | 'llm'
         questions: [...SAMPLE_QUESTIONS],
         lastResults: null,
+        batchRunning: false,
+        batchStopRequested: false,
+        batchRecords: [],
     };
 
     const LANG_META = {
@@ -71,18 +51,17 @@
 
     function cacheElements() {
         const ids = [
-            'backendUrlInput', 'authStatusBadge', 'openLoginBtn', 'logoutBtn',
+            'backendUrlInput', 'backendStatusBadge',
             'modeTranslatorBtn', 'modeLlmBtn', 'translatorConfigPanel', 'llmConfigPanel',
             'googleApiKeyInput', 'toggleApiKeyBtn', 'testTranslateBtn',
             'sourceLangSelect', 'translatorActionSelect', 'translatorApiStatus',
             'llmModelSelect', 'llmRouteSelect', 'evalJsonFileInput', 'showContractBtn',
-            'presetQuestionSelect', 'questionsJsonInput',
+            'presetQuestionSelect', 'prevQuestionBtn', 'nextQuestionBtn', 'questionsJsonInput',
             'inputEnglish', 'inputKanglish', 'inputKannada', 'goldSqlInput',
-            'runAllBtn', 'compareManualBtn', 'clearAllBtn', 'globalRunStatus',
+            'runAllBtn', 'runDatasetBtn', 'stopDatasetBtn', 'compareManualBtn', 'clearAllBtn', 'globalRunStatus',
+            'batchResultsSection', 'batchProgressText', 'batchOverallBadge', 'batchSummaryCards', 'batchResultsBody',
             'summarySection', 'consistencyBadge', 'accuracySummaryCards', 'resultsSection',
             'importedBenchmarkSection', 'importedBenchmarkContent', 'closeImportedBtn',
-            'loginModal', 'loginBackdrop', 'closeLoginModalBtn', 'cancelLoginBtn',
-            'loginForm', 'loginTenantInput', 'loginUsernameInput', 'loginPasswordInput', 'loginStatusMsg',
             'contractModal', 'contractBackdrop', 'closeContractModalBtn',
             'manualCompareModal', 'manualBackdrop', 'closeManualModalBtn', 'cancelManualBtn',
             'manualEnglishSql', 'manualKanglishSql', 'manualKannadaSql', 'applyManualCompareBtn',
@@ -92,17 +71,22 @@
         }
     }
 
-    function init() {
+    async function init() {
         cacheElements();
         restorePersistedSettings();
+        setMode(state.mode);
         populatePresetSelect();
         bindEvents();
-        checkSession();
+        await checkBackendAndLoadQuestions();
     }
 
     function restorePersistedSettings() {
+        const defaultUrl =
+            window.location && window.location.origin && window.location.origin.startsWith('http')
+                ? window.location.origin
+                : 'http://localhost:5000';
         const savedUrl = localStorage.getItem(BACKEND_URL_KEY);
-        if (savedUrl) el.backendUrlInput.value = savedUrl;
+        el.backendUrlInput.value = savedUrl || defaultUrl;
 
         const savedKey = sessionStorage.getItem(TRANSLATE_API_KEY_STORAGE);
         if (savedKey) el.googleApiKeyInput.value = savedKey;
@@ -145,6 +129,8 @@
 
         // Preset question & JSON upload
         el.presetQuestionSelect.addEventListener('change', handleSelectPreset);
+        el.prevQuestionBtn.addEventListener('click', () => stepQuestion(-1));
+        el.nextQuestionBtn.addEventListener('click', () => stepQuestion(1));
         el.questionsJsonInput.addEventListener('change', handleQuestionsJsonUpload);
         el.evalJsonFileInput.addEventListener('change', handleEvalJsonUpload);
         el.closeImportedBtn.addEventListener('click', () => {
@@ -153,6 +139,11 @@
 
         // Run & Clear
         el.runAllBtn.addEventListener('click', () => runEvaluation(['english', 'kanglish', 'kannada']));
+        el.runDatasetBtn.addEventListener('click', runEntireDataset);
+        el.stopDatasetBtn.addEventListener('click', () => {
+            state.batchStopRequested = true;
+            setGlobalStatus('Stopping after current question...', '');
+        });
         document.querySelectorAll('.btn-mini-run').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const lang = btn.getAttribute('data-lang');
@@ -160,14 +151,6 @@
             });
         });
         el.clearAllBtn.addEventListener('click', clearAllFields);
-
-        // Auth modal
-        el.openLoginBtn.addEventListener('click', () => openModal(el.loginModal));
-        el.closeLoginModalBtn.addEventListener('click', () => closeModal(el.loginModal));
-        el.cancelLoginBtn.addEventListener('click', () => closeModal(el.loginModal));
-        el.loginBackdrop.addEventListener('click', () => closeModal(el.loginModal));
-        el.loginForm.addEventListener('submit', handleLoginSubmit);
-        el.logoutBtn.addEventListener('click', handleLogout);
 
         // Contract modal
         el.showContractBtn.addEventListener('click', () => openModal(el.contractModal));
@@ -193,66 +176,28 @@
         el.llmConfigPanel.style.display = isTranslator ? 'none' : 'block';
     }
 
-    async function checkSession() {
-        if (!state.token) {
-            updateAuthBadge(null);
-            return;
-        }
+    async function checkBackendAndLoadQuestions() {
         try {
-            const me = await BackendApi.fetchMe(el.backendUrlInput.value, state.token);
-            state.user = me.user;
-            updateAuthBadge(me.user);
+            const health = await BackendApi.fetchHealth(el.backendUrlInput.value);
+            if (el.backendStatusBadge) {
+                el.backendStatusBadge.className = health.sql_enabled ? 'status-pill online' : 'status-pill offline';
+                el.backendStatusBadge.innerHTML = health.sql_enabled
+                    ? `<i class="fas fa-circle"></i> Connected (${escapeHtml(health.database || 'DB')})`
+                    : '<i class="fas fa-circle"></i> SQL Disabled';
+            }
+            const qs = await BackendApi.fetchQuestions(el.backendUrlInput.value);
+            if (Array.isArray(qs) && qs.length > 0) {
+                state.questions = qs;
+                populatePresetSelect();
+                el.presetQuestionSelect.value = '0';
+                handleSelectPreset();
+            }
         } catch (_) {
-            state.token = '';
-            state.user = null;
-            localStorage.removeItem(TOKEN_KEY);
-            updateAuthBadge(null);
+            if (el.backendStatusBadge) {
+                el.backendStatusBadge.className = 'status-pill offline';
+                el.backendStatusBadge.innerHTML = '<i class="fas fa-circle"></i> Backend Offline';
+            }
         }
-    }
-
-    function updateAuthBadge(user) {
-        if (user) {
-            el.authStatusBadge.className = 'status-pill online';
-            el.authStatusBadge.innerHTML = `<i class="fas fa-circle"></i> ${escapeHtml(user.username)} (${escapeHtml(user.role || 'user')})`;
-            el.openLoginBtn.style.display = 'none';
-            el.logoutBtn.style.display = 'inline-flex';
-        } else {
-            el.authStatusBadge.className = 'status-pill offline';
-            el.authStatusBadge.innerHTML = '<i class="fas fa-circle"></i> Not Signed In';
-            el.openLoginBtn.style.display = 'inline-flex';
-            el.logoutBtn.style.display = 'none';
-        }
-    }
-
-    async function handleLoginSubmit(e) {
-        e.preventDefault();
-        el.loginStatusMsg.className = 'modal-status';
-        el.loginStatusMsg.textContent = 'Signing in...';
-
-        try {
-            const data = await BackendApi.login(el.backendUrlInput.value, {
-                tenantSlug: el.loginTenantInput.value.trim(),
-                username: el.loginUsernameInput.value.trim(),
-                password: el.loginPasswordInput.value,
-            });
-            state.token = data.access_token;
-            state.user = data.user;
-            localStorage.setItem(TOKEN_KEY, data.access_token);
-            updateAuthBadge(data.user);
-            el.loginStatusMsg.className = 'modal-status success';
-            el.loginStatusMsg.textContent = 'Signed in successfully!';
-            setTimeout(() => closeModal(el.loginModal), 500);
-        } catch (err) {
-            el.loginStatusMsg.className = 'modal-status error';
-            el.loginStatusMsg.textContent = err.message;
-        }
-    }
-
-    function handleLogout() {
-        state.token = '';
-        state.user = null;
-        localStorage.removeItem(TOKEN_KEY);
-        updateAuthBadge(null);
     }
 
     async function handleTestTranslateApi() {
@@ -380,6 +325,57 @@
         el.importedBenchmarkSection.scrollIntoView({ behavior: 'smooth' });
     }
 
+    function stepQuestion(delta) {
+        if (!state.questions.length) return;
+        const current = el.presetQuestionSelect.value === '' ? -1 : Number(el.presetQuestionSelect.value);
+        const nextIdx = (current + delta + state.questions.length) % state.questions.length;
+        el.presetQuestionSelect.value = String(nextIdx);
+        handleSelectPreset();
+    }
+
+    async function evaluateQuestion(inputs, goldSql, activeLangs) {
+        const perLangResults = {};
+        if (state.mode === 'llm' && el.llmRouteSelect.value === 'evaluator_endpoint') {
+            const payload = {
+                model: el.llmModelSelect.value,
+                gold_sql: goldSql,
+                questions: activeLangs.reduce((acc, l) => {
+                    acc[l] = inputs[l];
+                    return acc;
+                }, {}),
+            };
+            const resp = await BackendApi.runEvaluatorEndpoint(
+                el.backendUrlInput.value,
+                payload
+            );
+            for (const lang of activeLangs) {
+                const r = resp.results?.[lang] || {};
+                const evaluation = SqlEvaluator.evaluatePair(r.generated_sql || '', goldSql, {
+                    is_valid_sql: r.is_valid_sql,
+                    execution_match: r.execution_match,
+                });
+                perLangResults[lang] = {
+                    lang,
+                    originalQuestion: inputs[lang],
+                    translatedText: null,
+                    generatedSql: r.generated_sql || '',
+                    explanation: r.explanation || '',
+                    rows: r.rows || [],
+                    columns: r.columns || [],
+                    rowCount: r.row_count ?? (r.rows ? r.rows.length : 0),
+                    latencySeconds: r.latency_seconds ?? 0,
+                    error: r.error || null,
+                    evaluation,
+                };
+            }
+        } else {
+            for (const lang of activeLangs) {
+                perLangResults[lang] = await processSingleLanguage(lang, inputs[lang], goldSql);
+            }
+        }
+        return perLangResults;
+    }
+
     async function runEvaluation(languages) {
         const inputs = {
             english: el.inputEnglish.value.trim(),
@@ -395,6 +391,7 @@
         }
 
         el.runAllBtn.disabled = true;
+        el.runDatasetBtn.disabled = true;
         setGlobalStatus(
             state.mode === 'translator'
                 ? 'Running Google Translate + Backend NL→SQL...'
@@ -402,51 +399,8 @@
             ''
         );
 
-        const perLangResults = {};
-
         try {
-            if (state.mode === 'llm' && el.llmRouteSelect.value === 'evaluator_endpoint') {
-                // Future backend evaluator.py hook
-                const payload = {
-                    model: el.llmModelSelect.value,
-                    gold_sql: goldSql,
-                    questions: activeLangs.reduce((acc, l) => {
-                        acc[l] = inputs[l];
-                        return acc;
-                    }, {}),
-                };
-                const resp = await BackendApi.runEvaluatorEndpoint(
-                    el.backendUrlInput.value,
-                    state.token,
-                    payload
-                );
-                for (const lang of activeLangs) {
-                    const r = resp.results?.[lang] || {};
-                    const evaluation = SqlEvaluator.evaluatePair(r.generated_sql || '', goldSql, {
-                        is_valid_sql: r.is_valid_sql,
-                        execution_match: r.execution_match,
-                    });
-                    perLangResults[lang] = {
-                        lang,
-                        originalQuestion: inputs[lang],
-                        translatedText: null,
-                        generatedSql: r.generated_sql || '',
-                        explanation: r.explanation || '',
-                        rows: r.rows || [],
-                        columns: r.columns || [],
-                        rowCount: r.row_count ?? (r.rows ? r.rows.length : 0),
-                        latencySeconds: r.latency_seconds ?? 0,
-                        error: r.error || null,
-                        evaluation,
-                    };
-                }
-            } else {
-                // Current live pipeline (works without modifying backend Python code)
-                for (const lang of activeLangs) {
-                    perLangResults[lang] = await processSingleLanguage(lang, inputs[lang], goldSql);
-                }
-            }
-
+            const perLangResults = await evaluateQuestion(inputs, goldSql, activeLangs);
             state.lastResults = perLangResults;
             renderResults(perLangResults, goldSql);
             setGlobalStatus('Evaluation & SQL comparison completed.', 'success');
@@ -454,7 +408,186 @@
             setGlobalStatus(err.message, 'error');
         } finally {
             el.runAllBtn.disabled = false;
+            el.runDatasetBtn.disabled = false;
         }
+    }
+
+    async function runEntireDataset() {
+        if (!state.questions.length || state.batchRunning) return;
+
+        state.batchRunning = true;
+        state.batchStopRequested = false;
+        state.batchRecords = [];
+        el.runAllBtn.disabled = true;
+        el.runDatasetBtn.disabled = true;
+        el.stopDatasetBtn.style.display = 'inline-flex';
+        el.batchResultsSection.style.display = 'block';
+        el.batchResultsBody.innerHTML = '';
+        el.batchSummaryCards.innerHTML = '';
+        el.batchResultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        const langs = ['english', 'kanglish', 'kannada'];
+        const total = state.questions.length;
+
+        try {
+            for (let i = 0; i < total; i++) {
+                if (state.batchStopRequested) break;
+                const q = state.questions[i];
+                el.presetQuestionSelect.value = String(i);
+                handleSelectPreset();
+
+                el.batchProgressText.textContent = `Running ${i + 1} / ${total}: ${q.id || `Q${i + 1}`} — ${q.english.slice(0, 60)}`;
+                setGlobalStatus(`Running dataset question ${i + 1}/${total} (${q.id || i + 1})...`, '');
+
+                const inputs = {
+                    english: (q.english || '').trim(),
+                    kanglish: (q.kanglish || '').trim(),
+                    kannada: (q.kannada || '').trim(),
+                };
+                const goldSql = (q.gold_sql || '').trim();
+                const activeLangs = langs.filter((l) => Boolean(inputs[l]));
+
+                let perLangResults = {};
+                try {
+                    perLangResults = await evaluateQuestion(inputs, goldSql, activeLangs);
+                } catch (err) {
+                    for (const l of activeLangs) {
+                        perLangResults[l] = {
+                            lang: l,
+                            originalQuestion: inputs[l],
+                            translatedText: null,
+                            generatedSql: '',
+                            explanation: '',
+                            rows: [],
+                            columns: [],
+                            rowCount: 0,
+                            latencySeconds: 0,
+                            error: err.message,
+                            evaluation: SqlEvaluator.evaluatePair('', goldSql),
+                        };
+                    }
+                }
+
+                state.batchRecords.push({ index: i, question: q, results: perLangResults });
+                renderBatchSummary(state.batchRecords, total);
+                renderResults(perLangResults, goldSql);
+            }
+
+            const doneCount = state.batchRecords.length;
+            const statusMsg = state.batchStopRequested
+                ? `Stopped after ${doneCount} / ${total} questions.`
+                : `Completed all ${doneCount} / ${total} questions!`;
+            el.batchProgressText.textContent = statusMsg;
+            setGlobalStatus(statusMsg, 'success');
+        } finally {
+            state.batchRunning = false;
+            el.runAllBtn.disabled = false;
+            el.runDatasetBtn.disabled = false;
+            el.stopDatasetBtn.style.display = 'none';
+        }
+    }
+
+    function formatBatchCell(res) {
+        if (!res) return '<span class="badge badge-neutral">-</span>';
+        const ev = res.evaluation;
+        if (ev.executionMatch === true) {
+            return `<span class="badge badge-success">✓ Match (${res.latencySeconds}s)</span>`;
+        }
+        if (ev.executionMatch === false) {
+            return `<span class="badge badge-danger">${ev.isValidSql ? '✗ Diff' : '✗ Invalid'} (${res.latencySeconds}s)</span>`;
+        }
+        return `<span class="badge badge-warning">${ev.accuracyPercent}% (${res.latencySeconds}s)</span>`;
+    }
+
+    function renderBatchSummary(records, total) {
+        const langs = ['english', 'kanglish', 'kannada'];
+        let totalRuns = 0;
+        let totalExecMatch = 0;
+
+        el.batchSummaryCards.innerHTML = langs
+            .map((lang) => {
+                const meta = LANG_META[lang];
+                let count = 0;
+                let validCount = 0;
+                let execHits = 0;
+                let execTotal = 0;
+                let latSum = 0;
+
+                records.forEach((rec) => {
+                    const r = rec.results[lang];
+                    if (!r) return;
+                    count += 1;
+                    totalRuns += 1;
+                    if (r.evaluation.isValidSql) validCount += 1;
+                    if (typeof r.evaluation.executionMatch === 'boolean') {
+                        execTotal += 1;
+                        if (r.evaluation.executionMatch) {
+                            execHits += 1;
+                            totalExecMatch += 1;
+                        }
+                    }
+                    latSum += Number(r.latencySeconds || 0);
+                });
+
+                const acc = execTotal > 0 ? Math.round((execHits / execTotal) * 100) : 0;
+                const validPct = count > 0 ? Math.round((validCount / count) * 100) : 0;
+                const avgLat = count > 0 ? (latSum / count).toFixed(2) : '0.00';
+                const tier = acc >= 70 ? 'high' : acc >= 40 ? 'mid' : 'low';
+
+                return `
+                <div class="summary-card">
+                    <div class="summary-card-top">
+                        <span class="lang-tag ${meta.tagClass}">${meta.tag} • ${meta.label}</span>
+                        <span class="summary-score">${execTotal > 0 ? `${acc}%` : 'N/A'}</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill ${tier}" style="width:${acc}%"></div>
+                    </div>
+                    <div class="summary-metrics-row">
+                        <div class="summary-metric">
+                            <span>Exec Match</span>
+                            <strong>${execHits}/${execTotal}</strong>
+                        </div>
+                        <div class="summary-metric">
+                            <span>Valid SQL</span>
+                            <strong>${validPct}%</strong>
+                        </div>
+                        <div class="summary-metric">
+                            <span>Avg Lat</span>
+                            <strong>${avgLat}s</strong>
+                        </div>
+                    </div>
+                </div>`;
+            })
+            .join('');
+
+        const overallPct = totalRuns > 0 ? Math.round((totalExecMatch / totalRuns) * 100) : 0;
+        el.batchOverallBadge.textContent = `${records.length}/${total} Questions • Overall Exec Accuracy: ${overallPct}%`;
+
+        el.batchResultsBody.innerHTML = records
+            .map(
+                (rec, idx) => `
+                <tr>
+                    <td><strong>${escapeHtml(rec.question.id || `Q${idx + 1}`)}</strong></td>
+                    <td>${escapeHtml(rec.question.domain || '-')}</td>
+                    <td>${escapeHtml(rec.question.difficulty || '-')}</td>
+                    <td>${formatBatchCell(rec.results.english)}</td>
+                    <td>${formatBatchCell(rec.results.kanglish)}</td>
+                    <td>${formatBatchCell(rec.results.kannada)}</td>
+                    <td><button type="button" class="btn btn-outline btn-sm btn-inspect-batch" data-rec-idx="${idx}">Inspect</button></td>
+                </tr>`
+            )
+            .join('');
+
+        el.batchResultsBody.querySelectorAll('.btn-inspect-batch').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const rec = state.batchRecords[Number(btn.getAttribute('data-rec-idx'))];
+                if (!rec) return;
+                el.presetQuestionSelect.value = String(rec.index);
+                handleSelectPreset();
+                renderResults(rec.results, (rec.question.gold_sql || '').trim());
+            });
+        });
     }
 
     async function processSingleLanguage(lang, questionText, goldSql) {
@@ -498,7 +631,6 @@
         try {
             const sqlResp = await BackendApi.runSqlQuery(
                 el.backendUrlInput.value,
-                state.token,
                 queryTextForSql
             );
 
@@ -689,6 +821,7 @@
         const tableChipsHtml = ev.hasGold
             ? `<div class="diff-details">
                     <strong>Evaluator Metrics:</strong>
+                    <span>PG Exec Match: <strong>${ev.executionMatch === null ? 'N/A' : ev.executionMatch ? 'Yes' : 'No'}</strong></span>
                     <span>Exact: <strong>${ev.exactMatch ? '100%' : '0%'}</strong></span>
                     <span>Partial (Tables): <strong>${Math.round(ev.partialMatch * 100)}%</strong></span>
                     <span>Clauses: <strong>${Math.round(ev.clauseScore * 100)}%</strong></span>

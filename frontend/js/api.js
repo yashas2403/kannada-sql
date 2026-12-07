@@ -1,63 +1,44 @@
 /**
- * Backend API Client for Flask app (app.py) + Future evaluator.py Hook.
- * Matches existing routes in app.py without requiring backend modifications.
+ * Backend API Client for Flask app (app.py).
+ * Direct access without login/JWT.
  */
 
 window.BackendApi = (function () {
     function normalizeBaseUrl(url) {
-        return (url || 'http://localhost:5000').trim().replace(/\/+$/, '');
+        const fallback =
+            window.location && window.location.origin && window.location.origin.startsWith('http')
+                ? window.location.origin
+                : 'http://localhost:5000';
+        return (url || fallback).trim().replace(/\/+$/, '');
     }
 
-    function authHeaders(token) {
-        const headers = { 'Content-Type': 'application/json' };
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
-        return headers;
-    }
-
-    async function login(baseUrl, { tenantSlug = '_platform', username, password }) {
-        const res = await fetch(`${normalizeBaseUrl(baseUrl)}/api/auth/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                tenant_slug: tenantSlug || '_platform',
-                username,
-                password,
-            }),
-        });
+    async function fetchHealth(baseUrl) {
+        const res = await fetch(`${normalizeBaseUrl(baseUrl)}/api/health`, { method: 'GET' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
-            throw new Error(data.error || `Login failed (HTTP ${res.status})`);
+            throw new Error(data.error || `Backend health check failed (HTTP ${res.status})`);
         }
         return data;
     }
 
-    async function fetchMe(baseUrl, token) {
-        const res = await fetch(`${normalizeBaseUrl(baseUrl)}/api/auth/me`, {
-            method: 'GET',
-            headers: authHeaders(token),
-        });
+    async function fetchQuestions(baseUrl) {
+        const res = await fetch(`${normalizeBaseUrl(baseUrl)}/api/questions`, { method: 'GET' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
-            throw new Error(data.error || `Session invalid (HTTP ${res.status})`);
+            throw new Error(data.error || `Failed to load questions (HTTP ${res.status})`);
         }
-        return data;
+        return data.questions || [];
     }
 
-    async function runSqlQuery(baseUrl, token, question) {
+    async function runSqlQuery(baseUrl, question) {
         const t0 = performance.now();
         const res = await fetch(`${normalizeBaseUrl(baseUrl)}/sql-query`, {
             method: 'POST',
-            headers: authHeaders(token),
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ question }),
         });
         const elapsed = (performance.now() - t0) / 1000;
         const data = await res.json().catch(() => ({}));
-
-        if (res.status === 401 || res.status === 403) {
-            throw new Error(data.error || `Unauthorized (HTTP ${res.status}). Sign in first.`);
-        }
 
         return {
             httpStatus: res.status,
@@ -66,21 +47,12 @@ window.BackendApi = (function () {
         };
     }
 
-    /**
-     * Future hook for when POST /api/evaluate is added to app.py
-     * delegating directly to packages/benchmark/evaluator.py.
-     */
-    async function runEvaluatorEndpoint(baseUrl, token, payload) {
+    async function runEvaluatorEndpoint(baseUrl, payload) {
         const res = await fetch(`${normalizeBaseUrl(baseUrl)}/api/evaluate`, {
             method: 'POST',
-            headers: authHeaders(token),
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
-        if (res.status === 404) {
-            throw new Error(
-                'Backend /api/evaluate route is not enabled yet (HTTP 404). Use "Live /sql-query + Client Evaluator" or add /api/evaluate to app.py.'
-            );
-        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
             throw new Error(data.error || `Evaluator endpoint failed (HTTP ${res.status})`);
@@ -89,8 +61,8 @@ window.BackendApi = (function () {
     }
 
     return {
-        login,
-        fetchMe,
+        fetchHealth,
+        fetchQuestions,
         runSqlQuery,
         runEvaluatorEndpoint,
     };
