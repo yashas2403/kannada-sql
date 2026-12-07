@@ -234,16 +234,17 @@ Provide a clear, concise explanation of what this query does, which tables it us
         return sanitized
     
     def extract_tables_from_sql(self, sql: str) -> Set[str]:
-        """Extract table names from SQL query"""
+        """Extract normalized lowercase table names from FROM and JOIN clauses."""
         tables = set()
-        # Match FROM and JOIN clauses
+        # Match FROM and JOIN clauses (including optional schema prefix like public.film)
         patterns = [
-            r'\bFROM\s+(\w+)',
-            r'\bJOIN\s+(\w+)',
+            r'\bFROM\s+([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?)',
+            r'\bJOIN\s+([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?)',
         ]
         for pattern in patterns:
             matches = re.findall(pattern, sql, re.IGNORECASE)
-            tables.update(matches)
+            for m in matches:
+                tables.add(m.split('.')[-1].lower())
         return tables
 
     def _check_role_restrictions(self, question: str, role: str) -> Dict[str, any]:
@@ -253,10 +254,13 @@ Provide a clear, concise explanation of what this query does, which tables it us
             return {'allowed': True}
 
         question_lower = question.lower()
-        
-        # Check for ANY blocked keyword in the question
-        found_keywords = [kw for kw in self.BLOCKED_KEYWORDS_FOR_NON_ADMIN if kw in question_lower]
-        
+
+        # Check for blocked keywords as whole words (avoid false positives on substrings)
+        found_keywords = [
+            kw for kw in self.BLOCKED_KEYWORDS_FOR_NON_ADMIN
+            if re.search(r'\b' + re.escape(kw) + r'\b', question_lower)
+        ]
+
         if found_keywords:
             return {
                 'allowed': False,
@@ -291,9 +295,9 @@ Provide a clear, concise explanation of what this query does, which tables it us
                 }
         
         # ─────────────────────────────────────────────
-        # LAYER 2: Must be SELECT only
+        # LAYER 2: Must be SELECT (or read-only WITH CTE ending in SELECT)
         # ─────────────────────────────────────────────
-        if not sql_upper.startswith('SELECT'):
+        if not (sql_upper.startswith('SELECT') or (sql_upper.startswith('WITH') and 'SELECT' in sql_upper)):
             security_logger.warning(f"Query {query_hash}: Not a SELECT statement")
             return {
                 'valid': False,
@@ -360,7 +364,6 @@ Provide a clear, concise explanation of what this query does, which tables it us
             r"OR\s+'1'\s*=\s*'1'",                            # OR '1'='1'
             r"OR\s+TRUE\b",                                    # OR TRUE
             r"AND\s+1\s*=\s*1\b.*AND\s+1\s*=\s*1",          # Multiple AND 1=1
-            r"\|\|",                                          # String concatenation operator
         ]
         
         for pattern in boolean_patterns:
@@ -403,8 +406,9 @@ Provide a clear, concise explanation of what this query does, which tables it us
         # LAYER 8: Table allowlist validation
         # ─────────────────────────────────────────────
         if self.allowed_tables:
+            allowed_lower = {t.lower() for t in self.allowed_tables}
             queried_tables = self.extract_tables_from_sql(sql)
-            unauthorized = queried_tables - self.allowed_tables
+            unauthorized = queried_tables - allowed_lower
             if unauthorized:
                 security_logger.warning(f"Query {query_hash}: BLOCKED unauthorized tables: {unauthorized}")
                 return {

@@ -67,7 +67,7 @@
                             <i class="fas fa-brain"></i>
                             <div>
                                 <h3>AI-Powered</h3>
-                                <p>Gemini LLM</p>
+                                <p>Local Ollama LLM</p>
                             </div>
                         </div>
                     </div>
@@ -101,7 +101,7 @@
                             <h3><i class="fas fa-code"></i> Generated SQL Query</h3>
                             <div class="sql-code-block">
                                 <pre><code id="sqlCodeContainer"></code></pre>
-                                <button class="btn btn-secondary btn-sm" onclick="copySQLToClipboard()">
+                                <button class="btn btn-secondary btn-sm" onclick="copySQLToClipboard(this)">
                                     <i class="fas fa-copy"></i> Copy SQL
                                 </button>
                             </div>
@@ -225,20 +225,20 @@
             </div>
             <div class="modal-body">
                 <div class="form-grid">
-                    <label>Username <input type="text" id="regUsername" autocomplete="off"></label>
-                    <label>Password <input type="password" id="regPassword" autocomplete="new-password"></label>
+                    <label>Username <input type="text" id="modalRegUsername" autocomplete="off"></label>
+                    <label>Password <input type="password" id="modalRegPassword" autocomplete="new-password"></label>
                     <label>Role
-                        <select id="regRole">
+                        <select id="modalRegRole">
                             <option value="viewer">User</option>
                             <option value="analyst">Analyst (SQL)</option>
                             <option value="admin">Admin</option>
                         </select>
                     </label>
                 </div>
-                <button type="button" id="registerUserBtn" class="btn btn-secondary">
+                <button type="button" id="modalRegisterUserBtn" class="btn btn-secondary">
                     <i class="fas fa-user-plus"></i> Create User
                 </button>
-                <div id="registerStatus" class="status-message"></div>
+                <div id="modalRegisterStatus" class="status-message"></div>
             </div>
         </div>
     </div>

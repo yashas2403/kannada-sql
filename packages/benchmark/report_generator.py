@@ -113,7 +113,9 @@ class ReportGenerator:
         a(f"|--------|-------|")
         a(f"| Total evaluations    | {ov.get('total_questions', '?')} |")
         a(f"| Valid SQL Rate       | {self._pct(ov.get('valid_sql_rate'))} |")
+        a(f"| Execution Rate       | {self._pct(ov.get('execution_rate'))} |")
         a(f"| Execution Accuracy   | {self._pct(ov.get('execution_accuracy'))} |")
+        a(f"| Strict Exec Accuracy | {self._pct(ov.get('strict_execution_accuracy'))} |")
         a(f"| Exact Match Rate     | {self._pct(ov.get('exact_match_rate'))} |")
         a(f"| Partial Match (avg)  | {self._pct(ov.get('partial_match_avg'))} |")
         a(f"| Pairwise Agreement   | {self._pct(ov.get('pairwise_agreement'))} |")
@@ -124,8 +126,8 @@ class ReportGenerator:
         a("---")
         a("## 2. RQ1 — Which Model Performs Best?\n")
         a("*Metrics aggregated across all languages and questions.*\n")
-        a("| Model | Valid SQL | Exec Acc | Exact Match | Partial Match | Pairwise Agree | Avg Latency |")
-        a("|-------|:---------:|:--------:|:-----------:|:-------------:|:--------------:|:-----------:|")
+        a("| Model | Valid SQL | Exec Rate | Exec Acc | Strict EX | Exact Match | Partial Match | Pairwise Agree | Avg Latency |")
+        a("|-------|:---------:|:---------:|:--------:|:---------:|:-----------:|:-------------:|:--------------:|:-----------:|")
         by_model = summary.get("by_model", {})
         for model_tag, m in sorted(by_model.items(), key=lambda x: -(x[1].get("execution_accuracy") or 0)):
             meta = MODEL_CATALOGUE.get(model_tag, {})
@@ -133,7 +135,9 @@ class ReportGenerator:
             a(
                 f"| {name} "
                 f"| {self._pct(m.get('valid_sql_rate'))} "
+                f"| {self._pct(m.get('execution_rate'))} "
                 f"| {self._pct(m.get('execution_accuracy'))} "
+                f"| {self._pct(m.get('strict_execution_accuracy'))} "
                 f"| {self._pct(m.get('exact_match_rate'))} "
                 f"| {self._pct(m.get('partial_match_avg'))} "
                 f"| {self._pct(m.get('pairwise_agreement'))} "

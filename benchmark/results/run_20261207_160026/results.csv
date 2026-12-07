@@ -1,0 +1,228 @@
+question_id,language,model_tag,model_name,is_valid_sql,exact_match,partial_match,gold_executed,model_executed,execution_match,strict_execution_match,execution_error,pairwise_agree,latency_seconds
+Q001,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.9,True,True,True,True,,True,8.31
+Q001,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.7,True,True,False,False,,True,0.281
+Q001,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.9,True,True,True,False,,True,0.303
+Q002,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.9,True,True,True,True,,True,0.668
+Q002,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,True,,False,0.922
+Q002,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.7,True,True,False,False,,True,0.517
+Q003,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.867,True,True,False,False,,True,0.298
+Q003,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.867,True,True,False,False,,True,0.301
+Q003,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.867,True,True,False,False,,False,0.201
+Q004,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.733,True,True,True,True,,True,0.347
+Q004,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.867,True,True,False,False,,False,0.413
+Q004,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,,False,0.441
+Q005,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.867,True,True,True,False,,True,0.3
+Q005,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.733,True,True,False,False,,False,0.507
+Q005,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.4,True,True,False,False,,False,0.351
+Q006,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,False,,False,0.91
+Q006,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,False,False,,False,0.857
+Q006,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.4,True,True,False,False,,True,0.218
+Q007,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,False,,False,0.885
+Q007,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,False,,False,0.877
+Q007,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.9,True,True,False,False,,False,0.892
+Q008,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,True,1.0,True,True,True,True,,False,0.944
+Q008,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,True,1.0,True,True,True,True,,False,0.926
+Q008,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.4,True,True,False,False,,False,0.738
+Q009,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,False,False,False,"Database error: column c.city_id does not exist
+LINE 3: JOIN city ci ON c.city_id = ci.city_id
+                        ^
+HINT:  Perhaps you meant to reference the column ""ci.city_id"".
+",False,0.947
+Q009,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,False,False,False,"Database error: column c.city_id does not exist
+LINE 3: JOIN city ci ON c.city_id = ci.city_id
+                        ^
+HINT:  Perhaps you meant to reference the column ""ci.city_id"".
+",False,0.998
+Q009,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,False,False,False,"Database error: missing FROM-clause entry for table ""c""
+LINE 1: SELECT c.country, COUNT(DISTINCT cu.customer_id) AS customer...
+               ^
+",False,1.013
+Q010,english,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,True,,True,1.914
+Q010,kanglish,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,1.0,True,True,True,True,,True,1.915
+Q010,kannada,qwen2.5-coder:7b,Qwen2.5-Coder 7B,True,False,0.54,True,True,False,False,,False,0.899
+Q001,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.8,True,True,True,False,,True,5.21
+Q001,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.7,True,True,False,False,,False,0.243
+Q001,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.1,True,True,False,False,,False,0.225
+Q002,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.9,True,True,True,True,,True,1.225
+Q002,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,,False,1.135
+Q002,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.1,True,True,False,False,,False,0.401
+Q003,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.867,True,True,False,False,,True,3.861
+Q003,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.867,True,True,False,False,,True,0.195
+Q003,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.133,True,True,False,False,,False,0.287
+Q004,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.733,True,True,True,True,,True,0.294
+Q004,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,,False,0.409
+Q004,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.733,True,True,False,False,,False,0.351
+Q005,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.867,True,True,True,False,,True,0.223
+Q005,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.867,True,True,False,False,,False,0.542
+Q005,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.267,True,True,False,False,,False,0.421
+Q006,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.8,True,True,False,False,,False,1.074
+Q006,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.7,True,True,False,False,,False,0.747
+Q006,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.3,True,True,False,False,,False,0.224
+Q007,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,,True,0.898
+Q007,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.7,True,True,False,False,,True,0.5
+Q007,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.1,True,True,False,False,,False,0.425
+Q008,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,,False,1.091
+Q008,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,False,False,,True,1.624
+Q008,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.1,True,False,False,False,"Database error: relation ""tab10"" does not exist
+LINE 1: SELECT COUNT(*) as total_tab10 FROM tab10 WHERE col1 IS NOT ...
+                                            ^
+",False,0.354
+Q009,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,True,True,,True,1.237
+Q009,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,True,True,,False,1.302
+Q009,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.1,True,True,False,False,,False,0.315
+Q010,english,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,True,False,,True,1.735
+Q010,kanglish,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,1.0,True,True,True,False,,True,1.988
+Q010,kannada,deepseek-coder:6.7b,DeepSeek-Coder 6.7B,True,False,0.1,True,True,False,False,,False,0.28
+Q001,english,gemma3:12b,Gemma 3 12B,True,False,0.9,True,True,True,True,,True,14.513
+Q001,kanglish,gemma3:12b,Gemma 3 12B,True,False,0.7,True,True,False,False,,True,5.14
+Q001,kannada,gemma3:12b,Gemma 3 12B,True,False,0.8,True,True,True,True,,True,0.864
+Q002,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,True,False,,True,2.403
+Q002,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,1.587
+Q002,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,True,False,,False,2.113
+Q003,english,gemma3:12b,Gemma 3 12B,True,False,0.867,True,False,False,False,"Database error: operator does not exist: integer = boolean
+LINE 1: SELECT COUNT(*) FROM customer WHERE active = TRUE;
+                                                   ^
+DETAIL:  No operator of that name accepts the given argument types.
+HINT:  You might need to add explicit type casts.
+",False,0.463
+Q003,kanglish,gemma3:12b,Gemma 3 12B,True,False,0.867,True,True,False,False,,True,0.586
+Q003,kannada,gemma3:12b,Gemma 3 12B,True,False,0.867,True,False,False,False,"Database error: operator does not exist: integer = boolean
+LINE 1: SELECT COUNT(*) FROM customer WHERE active = TRUE;
+                                                   ^
+DETAIL:  No operator of that name accepts the given argument types.
+HINT:  You might need to add explicit type casts.
+",False,0.461
+Q004,english,gemma3:12b,Gemma 3 12B,True,False,0.867,True,True,True,True,,True,0.719
+Q004,kanglish,gemma3:12b,Gemma 3 12B,True,False,0.867,True,True,False,False,,False,0.743
+Q004,kannada,gemma3:12b,Gemma 3 12B,True,False,0.867,True,True,True,True,,False,0.716
+Q005,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,True,False,,True,0.564
+Q005,kanglish,gemma3:12b,Gemma 3 12B,True,False,0.867,True,True,True,False,,False,0.739
+Q005,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,True,False,,True,0.554
+Q006,english,gemma3:12b,Gemma 3 12B,True,False,0.9,True,True,False,False,,True,1.825
+Q006,kanglish,gemma3:12b,Gemma 3 12B,True,False,0.8,True,True,False,False,,True,0.931
+Q006,kannada,gemma3:12b,Gemma 3 12B,True,False,0.8,True,True,False,False,,True,1.046
+Q007,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,2.217
+Q007,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,2.226
+Q007,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,2.127
+Q008,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,2.12
+Q008,kanglish,gemma3:12b,Gemma 3 12B,True,False,0.7,True,True,False,False,,True,1.703
+Q008,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,1.996
+Q009,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,True,True,,True,2.811
+Q009,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,2.804
+Q009,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,2.442
+Q010,english,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,3.401
+Q010,kanglish,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,3.137
+Q010,kannada,gemma3:12b,Gemma 3 12B,True,False,1.0,True,True,False,False,,False,3.436
+Q001,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.9,True,True,True,False,,True,6.494
+Q001,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.7,True,True,False,False,,False,0.192
+Q001,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.9,True,True,True,False,,True,0.231
+Q002,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.7,True,True,False,False,,True,0.34
+Q002,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,False,False,False,"Database error: missing FROM-clause entry for table ""f""
+LINE 1: SELECT c.name, COUNT(f.film_id) FROM film_category AS fc JOI...
+                             ^
+",False,0.621
+Q002,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.7,True,True,False,False,,True,0.421
+Q003,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,True,False,,False,0.277
+Q003,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.867,True,True,False,False,,True,0.196
+Q003,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.867,True,True,True,False,,False,0.197
+Q004,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.733,True,True,True,True,,True,0.26
+Q004,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.867,True,True,False,False,,False,0.307
+Q004,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.733,True,True,False,False,,False,0.312
+Q005,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,True,False,,True,0.212
+Q005,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.867,True,True,False,False,,False,0.207
+Q005,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.867,True,True,True,False,,True,0.173
+Q006,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.9,True,True,False,False,,False,1.034
+Q006,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.4,True,True,False,False,,True,0.483
+Q006,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.9,True,True,False,False,,False,0.453
+Q007,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.7,True,True,False,False,,True,0.384
+Q007,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.7,True,True,False,False,,True,0.331
+Q007,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.7,True,True,False,False,,False,0.434
+Q008,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.7,True,True,False,False,,False,0.322
+Q008,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.6,True,False,False,False,"Database error: column ""film_id"" does not exist
+LINE 3: ORDER BY COUNT(film_id) DESC 
+                       ^
+",False,0.345
+Q008,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,False,False,,False,0.734
+Q009,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,False,False,False,"Database error: column c.country does not exist
+LINE 1: SELECT c.country FROM customer AS c JOIN address AS a ON c.a...
+               ^
+HINT:  Perhaps you meant to reference the column ""co.country"".
+",False,0.835
+Q009,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,False,False,False,"Database error: missing FROM-clause entry for table ""c""
+LINE 1: SELECT c.country FROM customer AS t1 JOIN address AS t2 ON t...
+               ^
+",False,0.945
+Q009,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,0.55,True,False,False,False,"Database error: column c.country does not exist
+LINE 1: SELECT c.country, COUNT(c.customer_id) FROM customer AS c GR...
+               ^
+",False,0.43
+Q010,english,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,True,False,,True,1.124
+Q010,kanglish,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,True,False,,True,1.178
+Q010,kannada,llama3.1:8b,Llama 3.1 8B (GPT-OSS),True,False,1.0,True,True,True,False,,False,1.258
+Q001,english,sqlcoder:7b,SQLCoder 7B,True,False,0.9,True,True,True,False,,True,10.82
+Q001,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,0.7,True,True,False,False,,False,0.332
+Q001,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.1,True,False,False,False,"Database error: relation ""dvdrental.customer"" does not exist
+LINE 1: SELECT COUNT(*) FROM dvdrental.customer WHERE dvdrental.cust...
+                             ^
+",False,0.683
+Q002,english,sqlcoder:7b,SQLCoder 7B,True,False,0.9,True,True,False,False,,True,1.016
+Q002,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,,False,1.19
+Q002,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.1,True,False,False,False,"Database error: relation ""dvdrental.customer"" does not exist
+LINE 1: SELECT COUNT(*) AS total_rows FROM dvdrental.customer;
+                                           ^
+",False,0.267
+Q003,english,sqlcoder:7b,SQLCoder 7B,False,False,0.0,True,False,False,False,,False,6.193
+Q003,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,0.867,True,False,False,False,"Database error: operator does not exist: integer = boolean
+LINE 1: ...UNT(*) AS total_customers FROM customer WHERE active = TRUE;
+                                                                ^
+DETAIL:  No operator of that name accepts the given argument types.
+HINT:  You might need to add explicit type casts.
+",False,0.26
+Q003,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.867,True,False,False,False,"Database error: relation ""dvdrental.customer"" does not exist
+LINE 1: SELECT COUNT(*) FROM dvdrental.customer WHERE dvdrental.cust...
+                             ^
+",False,0.794
+Q004,english,sqlcoder:7b,SQLCoder 7B,True,False,0.733,True,True,False,False,,False,0.568
+Q004,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,0.733,True,True,False,False,,False,1.459
+Q004,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.133,True,False,False,False,"Database error: relation ""dvdrental.customer"" does not exist
+LINE 1: SELECT COUNT(*) FROM dvdrental.customer WHERE dvdrental.cust...
+                             ^
+",False,0.686
+Q005,english,sqlcoder:7b,SQLCoder 7B,False,False,0.0,True,False,False,False,,False,6.2
+Q005,kanglish,sqlcoder:7b,SQLCoder 7B,False,False,0.0,True,False,False,False,,False,6.195
+Q005,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.267,True,False,False,False,"Database error: relation ""dvdrental.customer"" does not exist
+LINE 1: SELECT COUNT(*) FROM dvdrental.customer WHERE dvdrental.cust...
+                             ^
+",False,0.832
+Q006,english,sqlcoder:7b,SQLCoder 7B,True,False,0.8,True,True,False,False,,True,0.765
+Q006,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,0.4,True,True,False,False,,True,0.248
+Q006,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,False,False,False,"Database error: relation ""dvdrental.customer"" does not exist
+LINE 1: SELECT COUNT(*) AS total_rows FROM dvdrental.customer;
+                                           ^
+",False,0.267
+Q007,english,sqlcoder:7b,SQLCoder 7B,False,False,0.0,True,False,False,False,,False,6.184
+Q007,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,,False,1.169
+Q007,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.3,True,False,False,False,"Database error: relation ""dvdrental.customer"" does not exist
+LINE 1: SELECT COUNT(*) AS total_rows FROM dvdrental.customer;
+                                           ^
+",False,0.266
+Q008,english,sqlcoder:7b,SQLCoder 7B,True,False,1.0,True,True,False,False,,False,1.205
+Q008,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,0.6,True,False,False,False,"Database error: missing FROM-clause entry for table ""actor""
+LINE 1: ...title, actor.first_name, actor.last_name ORDER BY actor.firs...
+                                                             ^
+",False,0.854
+Q008,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.1,True,False,False,False,"Database error: operator does not exist: integer = boolean
+LINE 1: ...UNT(*) AS total_customers FROM customer WHERE active = TRUE;
+                                                                ^
+DETAIL:  No operator of that name accepts the given argument types.
+HINT:  You might need to add explicit type casts.
+",False,0.267
+Q009,english,sqlcoder:7b,SQLCoder 7B,False,False,0.0,True,False,False,False,,False,6.172
+Q009,kanglish,sqlcoder:7b,SQLCoder 7B,False,False,0.0,True,False,False,False,,False,6.173
+Q009,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.25,True,False,False,False,"Database error: relation ""dvdrental.customer"" does not exist
+LINE 1: SELECT COUNT(*) FROM dvdrental.customer WHERE dvdrental.cust...
+                             ^
+",False,0.449
+Q010,english,sqlcoder:7b,SQLCoder 7B,False,False,0.0,True,False,False,False,,False,6.169
+Q010,kanglish,sqlcoder:7b,SQLCoder 7B,True,False,0.88,True,True,False,False,,False,1.299
+Q010,kannada,sqlcoder:7b,SQLCoder 7B,True,False,0.0,True,True,False,False,,False,0.426

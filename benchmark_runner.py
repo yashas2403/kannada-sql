@@ -53,7 +53,7 @@ from packages.sql_query.query_executor  import QueryExecutor
 from packages.benchmark import (
     BenchmarkDataset, ModelRunner, Evaluator, ReportGenerator,
 )
-from packages.benchmark.model_runner import MODEL_CATALOGUE
+from packages.benchmark.model_runner import MODEL_CATALOGUE, ModelResult
 
 # ---------------------------------------------------------------------------
 logging.basicConfig(
@@ -146,9 +146,9 @@ def _create_sample_dataset(path: Path, n: int = SAMPLE_SIZE) -> None:
         },
         {
             "domain": "Film",
-            "english":  "List all G-rated films shorter than 50 minutes",
-            "kanglish": "50 minutes ginta kadime length iruva G rating films list madi",
-            "kannada":  "50 ನಿಮಿಷಗಳಿಗಿಂತ ಕಡಿಮೆ ಅವಧಿಯ G ರೇಟಿಂಗ್ ಚಲನಚಿತ್ರಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಿ",
+            "english":  "List the title and length of all G-rated films shorter than 50 minutes",
+            "kanglish": "50 minutes ginta kadime length iruva G rating films title mattu length list madi",
+            "kannada":  "50 ನಿಮಿಷಗಳಿಗಿಂತ ಕಡಿಮೆ ಅವಧಿಯ G ರೇಟಿಂಗ್ ಚಲನಚಿತ್ರಗಳ ಶೀರ್ಷಿಕೆ ಮತ್ತು ಅವಧಿಯನ್ನು ಪಟ್ಟಿ ಮಾಡಿ",
             "gold_sql": "SELECT f.title, f.length FROM film f WHERE f.rating = 'G' AND f.length < 50 ORDER BY f.title ASC LIMIT 20;",
             "difficulty": "easy",
         },
@@ -256,6 +256,12 @@ def parse_args():
                    help="Import annotated CSV back to JSON and exit")
     p.add_argument("--dry-run",     action="store_true",
                    help="Load dataset and print plan without running inference")
+    p.add_argument("--repair",      action="store_true",
+                   help="Retry once with PostgreSQL error feedback if generated SQL fails")
+    p.add_argument("--translate-model", metavar="TAG",
+                   help="Optional Ollama model tag (e.g. gemma3:12b) to translate Kanglish/Kannada to English first")
+    p.add_argument("--reeval",      metavar="RUN_DIR",
+                   help="Re-evaluate an existing results run directory against live PostgreSQL without re-running LLMs")
     return p.parse_args()
 
 
@@ -274,6 +280,30 @@ def main():
 
     if args.import_csv:
         BenchmarkDataset.from_csv(args.import_csv, args.dataset)
+        return
+
+    if args.reeval:
+        run_path = Path(args.reeval)
+        raw_file = run_path / "results_raw.json"
+        if not raw_file.exists():
+            print(f"❌ results_raw.json not found in {run_path}")
+            sys.exit(1)
+        ds = BenchmarkDataset(args.dataset)
+        questions_by_id = {q.id: q for q in ds.questions}
+        raw_items = json.loads(raw_file.read_text(encoding="utf-8"))
+        model_results = [ModelResult(**item) for item in raw_items]
+        qe = _build_executor(Config)
+        evaluator = Evaluator(qe)
+        eval_results = evaluator.evaluate_all(model_results, questions_by_id)
+        summary = evaluator.compute_summary(eval_results)
+        cfg_file = run_path / "config.json"
+        config = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else {
+            "models": args.models, "languages": args.languages, "questions_total": len(ds)
+        }
+        rg = ReportGenerator(output_dir=args.results_dir)
+        out_dir = rg.save_run(model_results, eval_results, summary, config)
+        qe.disconnect()
+        print(f"✓ Re-evaluation complete → {out_dir / 'report.md'}")
         return
 
     if args.check_models:
@@ -344,18 +374,16 @@ def main():
         models=args.models,
         schema_description=schema_desc,
         ollama_base_url=args.ollama_url,
+        query_executor=qe if args.repair else None,
+        enable_repair=args.repair,
+        translator_model=args.translate_model,
     )
 
-    # 5. Run all (question × language × model)
+    # 5. Run all (model × question × language) — grouped by model to keep VRAM hot
     print("─"*65)
     print("  Running inference...\n")
     t_start = time.time()
-    all_model_results = []
-
-    for i, q in enumerate(questions, 1):
-        print(f"\n[{i}/{len(questions)}] Q{q.id} — {q.english[:60]}")
-        results = runner.run_question(q, languages=args.languages)
-        all_model_results.extend(results)
+    all_model_results = runner.run_all(questions, languages=args.languages)
 
     inference_time = round(time.time() - t_start, 1)
     valid_count = sum(1 for r in all_model_results if r.is_valid_sql)
