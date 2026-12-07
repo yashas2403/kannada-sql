@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cross-Lingual NL→SQL Workbench (English • Kanglish • ಕನ್ನಡ)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Top Header -->
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fas fa-language"></i>
+                </div>
+                <div>
+                    <h1>Cross-Lingual NL→SQL Workbench</h1>
+                    <p class="brand-subtitle">English • Kanglish • ಕನ್ನಡ — Translation &amp; LLM Evaluator</p>
+                </div>
+            </div>
+
+            <div class="topbar-controls">
+                <div class="backend-pill" title="Flask Backend Base URL">
+                    <label for="backendUrlInput"><i class="fas fa-server"></i></label>
+                    <input type="text" id="backendUrlInput" value="http://localhost:5000" placeholder="http://localhost:5000">
+                </div>
+                <span id="authStatusBadge" class="status-pill offline">
+                    <i class="fas fa-circle"></i> Not Signed In
+                </span>
+                <button id="openLoginBtn" class="btn btn-outline btn-sm" type="button">
+                    <i class="fas fa-sign-in-alt"></i> Sign In
+                </button>
+                <button id="logoutBtn" class="btn btn-outline btn-sm" type="button" style="display:none;">
+                    <i class="fas fa-sign-out-alt"></i> Sign Out
+                </button>
+            </div>
+        </header>
+
+        <!-- Mode Selector Tabs (Two Primary Buttons) -->
+        <section class="mode-bar card">
+            <div class="mode-bar-header">
+                <div>
+                    <h2><i class="fas fa-sliders-h"></i> Pipeline Mode</h2>
+                    <p class="muted">Choose whether to translate via Google Translate API first or evaluate directly with the local LLM (`evaluator.py`).</p>
+                </div>
+                <div class="mode-toggle" role="tablist" aria-label="Pipeline Mode">
+                    <button
+                        id="modeTranslatorBtn"
+                        class="mode-btn active"
+                        type="button"
+                        role="tab"
+                        aria-selected="true"
+                        data-mode="translator"
+                    >
+                        <i class="fas fa-globe"></i>
+                        <span>Google Translator</span>
+                        <small>API Translate → SQL</small>
+                    </button>
+                    <button
+                        id="modeLlmBtn"
+                        class="mode-btn"
+                        type="button"
+                        role="tab"
+                        aria-selected="false"
+                        data-mode="llm"
+                    >
+                        <i class="fas fa-brain"></i>
+                        <span>LLM (evaluator.py)</span>
+                        <small>Direct Multilingual Eval</small>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Google Translator Config Panel -->
+            <div id="translatorConfigPanel" class="config-panel">
+                <div class="config-grid">
+                    <div class="field-group">
+                        <label for="googleApiKeyInput">
+                            Google Cloud Translation API Key
+                            <span class="hint">(v2 REST API)</span>
+                        </label>
+                        <div class="input-with-action">
+                            <input
+                                type="password"
+                                id="googleApiKeyInput"
+                                placeholder="AIzaSy... (enter your Google Translate API key)"
+                                autocomplete="off"
+                            >
+                            <button id="toggleApiKeyBtn" class="btn btn-ghost btn-icon" type="button" title="Show/Hide API Key">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button id="testTranslateBtn" class="btn btn-secondary btn-sm" type="button">
+                                <i class="fas fa-plug"></i> Test API
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="sourceLangSelect">Source Detection</label>
+                        <select id="sourceLangSelect">
+                            <option value="auto" selected>Auto-detect (Recommended)</option>
+                            <option value="kn">Kannada (kn)</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="translatorActionSelect">Execution Behavior</label>
+                        <select id="translatorActionSelect">
+                            <option value="translate_and_sql" selected>Translate → Backend /sql-query → Compare</option>
+                            <option value="translate_only">Translate Only (Preview English)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="config-note">
+                    <i class="fas fa-info-circle"></i>
+                    <span>English input is sent directly; Kanglish &amp; Kannada inputs are translated to English via Google Translation API v2 and then sent to <code>POST /sql-query</code>.</span>
+                    <span id="translatorApiStatus" class="inline-status"></span>
+                </div>
+            </div>
+
+            <!-- LLM Evaluator Config Panel -->
+            <div id="llmConfigPanel" class="config-panel" style="display:none;">
+                <div class="config-grid">
+                    <div class="field-group">
+                        <label for="llmModelSelect">Target Local Model (Ollama)</label>
+                        <select id="llmModelSelect">
+                            <option value="active_backend" selected>Active Flask Model (Config.SQL_LLM_MODEL)</option>
+                            <option value="qwen2.5-coder:7b">qwen2.5-coder:7b (Qwen2.5-Coder 7B)</option>
+                            <option value="qwen2.5-coder:14b">qwen2.5-coder:14b (Qwen2.5-Coder 14B)</option>
+                            <option value="deepseek-coder:6.7b">deepseek-coder:6.7b (DeepSeek-Coder 6.7B)</option>
+                            <option value="deepseek-coder-v2:16b">deepseek-coder-v2:16b (DeepSeek-Coder-V2 16B)</option>
+                            <option value="gemma3:12b">gemma3:12b (Gemma 3 12B)</option>
+                            <option value="llama3.1:8b">llama3.1:8b (Llama 3.1 8B)</option>
+                            <option value="sqlcoder:7b">sqlcoder:7b (SQLCoder 7B)</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="llmRouteSelect">Evaluation Engine</label>
+                        <select id="llmRouteSelect">
+                            <option value="sql_query_plus_client" selected>Live /sql-query + Client Evaluator (No Backend Edits)</option>
+                            <option value="evaluator_endpoint">Backend evaluator.py Hook (POST /api/evaluate)</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label>Import Benchmark Run</label>
+                        <div class="file-btn-row">
+                            <label class="btn btn-outline btn-sm file-label" for="evalJsonFileInput">
+                                <i class="fas fa-file-import"></i> Load evaluation.json / summary.json
+                            </label>
+                            <input type="file" id="evalJsonFileInput" accept=".json" hidden>
+                            <button id="showContractBtn" class="btn btn-ghost btn-sm" type="button">
+                                <i class="fas fa-code"></i> /api/evaluate Schema
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="config-note">
+                    <i class="fas fa-flask"></i>
+                    <span>In <strong>Live /sql-query</strong> mode, all 3 languages are sent directly to your unmodified Flask backend and scored against your DB Reference SQL using <code>evaluator.py</code>'s Exact Match &amp; Partial Match rules. Switch to <code>POST /api/evaluate</code> once you wire <code>evaluator.py</code> into <code>app.py</code>.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Question Dataset & Gold SQL Controls -->
+        <section class="card workspace-card">
+            <div class="section-header-row">
+                <div>
+                    <h2><i class="fas fa-edit"></i> Multilingual Question Inputs &amp; DB SQL Comparison</h2>
+                    <p class="muted">Enter questions in all 3 languages and provide (or load) the Reference Gold SQL from your database/dataset.</p>
+                </div>
+                <div class="preset-controls">
+                    <select id="presetQuestionSelect" aria-label="Load Sample Question">
+                        <option value="">-- Load Sample Question --</option>
+                    </select>
+                    <label class="btn btn-outline btn-sm file-label" for="questionsJsonInput">
+                        <i class="fas fa-upload"></i> Import questions.json
+                    </label>
+                    <input type="file" id="questionsJsonInput" accept=".json" hidden>
+                </div>
+            </div>
+
+            <!-- 3 Language Input Fields -->
+            <div class="lang-inputs-grid">
+                <div class="lang-box lang-english">
+                    <div class="lang-box-header">
+                        <span class="lang-tag en">EN</span>
+                        <label for="inputEnglish">English Question</label>
+                        <button class="btn-mini-run" type="button" data-lang="english" title="Run English only">
+                            <i class="fas fa-play"></i>
+                        </button>
+                    </div>
+                    <textarea
+                        id="inputEnglish"
+                        rows="3"
+                        placeholder="e.g., How many films are there for each rating?"
+                    ></textarea>
+                </div>
+
+                <div class="lang-box lang-kanglish">
+                    <div class="lang-box-header">
+                        <span class="lang-tag kg">KG</span>
+                        <label for="inputKanglish">Kanglish Question (Code-Mixed)</label>
+                        <button class="btn-mini-run" type="button" data-lang="kanglish" title="Run Kanglish only">
+                            <i class="fas fa-play"></i>
+                        </button>
+                    </div>
+                    <textarea
+                        id="inputKanglish"
+                        rows="3"
+                        placeholder="e.g., Prati rating ge eshtu films ive count madi"
+                    ></textarea>
+                </div>
+
+                <div class="lang-box lang-kannada">
+                    <div class="lang-box-header">
+                        <span class="lang-tag kn">KN</span>
+                        <label for="inputKannada">Kannada Question (ಕನ್ನಡ)</label>
+                        <button class="btn-mini-run" type="button" data-lang="kannada" title="Run Kannada only">
+                            <i class="fas fa-play"></i>
+                        </button>
+                    </div>
+                    <textarea
+                        id="inputKannada"
+                        class="kannada-text"
+                        rows="3"
+                        placeholder="ಉದಾ: ಪ್ರತಿ ರೇಟಿಂಗ್‌ಗೆ ಎಷ್ಟು ಚಲನಚಿತ್ರಗಳಿವೆ?"
+                    ></textarea>
+                </div>
+            </div>
+
+            <!-- Reference / Gold SQL Field -->
+            <div class="gold-sql-panel">
+                <div class="gold-sql-header">
+                    <label for="goldSqlInput">
+                        <i class="fas fa-database"></i> Reference / Gold SQL (Present in DB / Dataset)
+                    </label>
+                    <span class="gold-hint">Used to calculate Exact Match, Table Partial Match, and Clause/Token Accuracy</span>
+                </div>
+                <textarea
+                    id="goldSqlInput"
+                    class="sql-textarea"
+                    rows="3"
+                    placeholder="SELECT f.rating, COUNT(*) AS film_count FROM film f GROUP BY f.rating ORDER BY film_count DESC LIMIT 20;"
+                ></textarea>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="action-bar">
+                <button id="runAllBtn" class="btn btn-primary" type="button">
+                    <i class="fas fa-rocket"></i> Run &amp; Compare All 3 Languages
+                </button>
+                <button id="compareManualBtn" class="btn btn-outline" type="button" title="Compare manually entered SQL without calling backend">
+                    <i class="fas fa-balance-scale"></i> Offline SQL Diff / Compare
+                </button>
+                <button id="clearAllBtn" class="btn btn-ghost" type="button">
+                    <i class="fas fa-eraser"></i> Clear
+                </button>
+                <div id="globalRunStatus" class="global-status"></div>
+            </div>
+        </section>
+
+        <!-- Overall Accuracy Summary -->
+        <section id="summarySection" class="card summary-section" style="display:none;">
+            <div class="section-header-row">
+                <h2><i class="fas fa-chart-bar"></i> Accuracy Comparison Summary</h2>
+                <span id="consistencyBadge" class="consistency-pill"></span>
+            </div>
+
+            <div class="accuracy-cards-grid" id="accuracySummaryCards"></div>
+        </section>
+
+        <!-- Detailed Per-Language Results & Diffs -->
+        <section id="resultsSection" class="results-grid" style="display:none;"></section>
+
+        <!-- Imported Evaluator Benchmark Results Viewer -->
+        <section id="importedBenchmarkSection" class="card" style="display:none;">
+            <div class="section-header-row">
+                <h2><i class="fas fa-table"></i> Imported <code>evaluator.py</code> Benchmark Report</h2>
+                <button id="closeImportedBtn" class="btn btn-ghost btn-sm" type="button">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+            <div id="importedBenchmarkContent"></div>
+        </section>
+    </div>
+
+    <!-- Sign-In Modal (Connects to existing POST /api/auth/login) -->
+    <div id="loginModal" class="modal" style="display:none;">
+        <div class="modal-backdrop" id="loginBackdrop"></div>
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3><i class="fas fa-lock"></i> Sign In to Flask Backend</h3>
+                <button id="closeLoginModalBtn" class="btn-icon-close" type="button">&times;</button>
+            </div>
+            <form id="loginForm" class="modal-body">
+                <div class="field-group">
+                    <label for="loginTenantInput">Tenant Slug</label>
+                    <input type="text" id="loginTenantInput" value="_platform" placeholder="_platform">
+                </div>
+                <div class="field-group">
+                    <label for="loginUsernameInput">Username</label>
+                    <input type="text" id="loginUsernameInput" required autocomplete="username">
+                </div>
+                <div class="field-group">
+                    <label for="loginPasswordInput">Password</label>
+                    <input type="password" id="loginPasswordInput" required autocomplete="current-password">
+                </div>
+                <div id="loginStatusMsg" class="modal-status"></div>
+                <div class="modal-actions">
+                    <button type="button" id="cancelLoginBtn" class="btn btn-ghost">Cancel</button>
+                    <button type="submit" id="submitLoginBtn" class="btn btn-primary">
+                        <i class="fas fa-sign-in-alt"></i> Sign In
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- /api/evaluate Contract Modal (For future backend hook) -->
+    <div id="contractModal" class="modal" style="display:none;">
+        <div class="modal-backdrop" id="contractBackdrop"></div>
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h3><i class="fas fa-plug"></i> Future Backend Hook for <code>evaluator.py</code></h3>
+                <button id="closeContractModalBtn" class="btn-icon-close" type="button">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="muted">When you are ready to update <code>app.py</code>, add a <code>POST /api/evaluate</code> route that accepts this JSON payload from the frontend and delegates to <code>ModelRunner</code> + <code>Evaluator</code>:</p>
+                <pre class="code-preview"><code>// Request: POST /api/evaluate
+{
+  "model": "qwen2.5-coder:7b",
+  "gold_sql": "SELECT ...",
+  "questions": {
+    "english": "...",
+    "kanglish": "...",
+    "kannada": "..."
+  }
+}
+
+// Expected Response:
+{
+  "success": true,
+  "results": {
+    "english": {
+      "generated_sql": "...",
+      "is_valid_sql": true,
+      "exact_match": false,
+      "partial_match": 1.0,
+      "execution_match": true,
+      "latency_seconds": 2.41,
+      "columns": [...],
+      "rows": [...]
+    },
+    "kanglish": { ... },
+    "kannada": { ... }
+  }
+}</code></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Offline Manual SQL Compare Modal -->
+    <div id="manualCompareModal" class="modal" style="display:none;">
+        <div class="modal-backdrop" id="manualBackdrop"></div>
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h3><i class="fas fa-balance-scale"></i> Offline SQL Comparison (No Backend Required)</h3>
+                <button id="closeManualModalBtn" class="btn-icon-close" type="button">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="muted">Paste generated SQL queries for any language below to immediately compute Exact Match, Table Partial Match, and Clause/Token Accuracy against the Reference Gold SQL.</p>
+                <div class="field-group">
+                    <label for="manualEnglishSql">English Generated SQL</label>
+                    <textarea id="manualEnglishSql" class="sql-textarea" rows="2" placeholder="SELECT ..."></textarea>
+                </div>
+                <div class="field-group">
+                    <label for="manualKanglishSql">Kanglish Generated SQL</label>
+                    <textarea id="manualKanglishSql" class="sql-textarea" rows="2" placeholder="SELECT ..."></textarea>
+                </div>
+                <div class="field-group">
+                    <label for="manualKannadaSql">Kannada Generated SQL</label>
+                    <textarea id="manualKannadaSql" class="sql-textarea" rows="2" placeholder="SELECT ..."></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="cancelManualBtn" class="btn btn-ghost">Cancel</button>
+                    <button type="button" id="applyManualCompareBtn" class="btn btn-primary">
+                        <i class="fas fa-check"></i> Compare SQLs
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/evaluator.js"></script>
+    <script src="js/translator.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
