@@ -96,7 +96,10 @@
         if (savedProvider) el.indicProviderSelect.value = savedProvider;
 
         const savedEndpoint = localStorage.getItem(INDIC_ENDPOINT_STORAGE);
-        if (savedEndpoint) el.indicEndpointInput.value = savedEndpoint;
+        el.indicEndpointInput.value =
+            savedEndpoint && savedEndpoint !== 'http://localhost:8000/translate'
+                ? savedEndpoint
+                : `${el.backendUrlInput.value.replace(/\/+$/, '')}/translate`;
 
         const savedToken = sessionStorage.getItem(INDIC_TOKEN_STORAGE);
         if (savedToken) el.indicApiTokenInput.value = savedToken;
@@ -682,16 +685,18 @@
             };
         }
 
-        // Step 2: Send question to Flask POST /sql-query
+        // Step 2: Evaluate via Backend /api/evaluate (generates SQL, runs PostgreSQL, compares against gold_sql)
         try {
-            const sqlResp = await BackendApi.runSqlQuery(
-                el.backendUrlInput.value,
-                queryTextForSql
-            );
-
-            const generatedSql = sqlResp.sql || '';
+            const resp = await BackendApi.runEvaluatorEndpoint(el.backendUrlInput.value, {
+                model: el.llmModelSelect.value,
+                gold_sql: goldSql,
+                questions: { [lang]: queryTextForSql },
+            });
+            const r = resp.results?.[lang] || {};
+            const generatedSql = r.generated_sql || '';
             const evaluation = SqlEvaluator.evaluatePair(generatedSql, goldSql, {
-                is_valid_sql: sqlResp.success ? true : undefined,
+                is_valid_sql: r.is_valid_sql,
+                execution_match: r.execution_match,
             });
 
             return {
@@ -700,12 +705,12 @@
                 translatedText,
                 detectedSource,
                 generatedSql,
-                explanation: sqlResp.explanation || '',
-                rows: sqlResp.results || [],
-                columns: sqlResp.columns || [],
-                rowCount: sqlResp.row_count ?? 0,
-                latencySeconds: sqlResp.execution_time ?? sqlResp.clientLatencySeconds ?? 0,
-                error: sqlResp.success ? null : sqlResp.error || 'SQL execution failed',
+                explanation: r.explanation || '',
+                rows: r.rows || [],
+                columns: r.columns || [],
+                rowCount: r.row_count ?? (r.rows ? r.rows.length : 0),
+                latencySeconds: r.latency_seconds ?? 0,
+                error: r.error || null,
                 evaluation,
             };
         } catch (err) {

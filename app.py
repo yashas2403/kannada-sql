@@ -65,6 +65,16 @@ def _register_sql_components(app: Flask) -> None:
     app.extensions["sql_schema"] = None
     app.extensions["sql_generator"] = None
     app.extensions["sql_executor"] = None
+    app.extensions["translator"] = None
+
+    try:
+        from packages.sql_query import IndicTranslator
+
+        app.extensions["translator"] = IndicTranslator(
+            ollama_base_url=Config.OLLAMA_BASE_URL,
+        )
+    except Exception as exc:
+        print(f"⚠️  Translator init warning: {exc}")
 
     if not Config.is_postgres_configured():
         print("ℹ️  SQL Query Feature: DISABLED (no PostgreSQL config)")
@@ -132,6 +142,40 @@ def _register_routes(app: Flask) -> None:
             return jsonify({"success": True, "questions": []})
         questions = json.loads(DEFAULT_DATASET_PATH.read_text(encoding="utf-8"))
         return jsonify({"success": True, "questions": questions})
+
+    @app.route("/translate", methods=["POST"])
+    def translate_text():
+        translator = app.extensions.get("translator")
+        if not translator:
+            return jsonify({"success": False, "error": "Translator not initialized"}), 503
+
+        data = request.get_json() or {}
+        text = (data.get("text") or "").strip()
+        if not text and isinstance(data.get("sentences"), list) and data["sentences"]:
+            text = str(data["sentences"][0]).strip()
+        if not text:
+            return jsonify({"success": False, "error": "text is required"}), 400
+
+        src_lang = (data.get("src_lang") or "kan_Knda").strip()
+        tgt_lang = (data.get("tgt_lang") or "eng_Latn").strip()
+        provider = (data.get("provider") or "auto").strip()
+        hf_model = (data.get("hf_model") or "").strip() or None
+
+        auth_header = request.headers.get("Authorization", "")
+        api_token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else None
+
+        try:
+            res = translator.translate(
+                text=text,
+                src_lang=src_lang,
+                tgt_lang=tgt_lang,
+                provider=provider,
+                api_token=api_token,
+                hf_model=hf_model,
+            )
+            return jsonify({"success": True, **res})
+        except Exception as exc:
+            return jsonify({"success": False, "error": str(exc)}), 500
 
     @app.route("/sql-query", methods=["POST"])
     def sql_query():
