@@ -10,13 +10,23 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
+import requests
 from langchain_ollama import ChatOllama
 
 from packages.sql_query.sql_generator import SQLGenerator
 
 logger = logging.getLogger(__name__)
+
+# Single source of truth for the 5 benchmark / workbench models
+DEFAULT_BENCHMARK_MODELS: List[str] = [
+    "qwen2.5-coder:7b",
+    "deepseek-coder:6.7b",
+    "gemma3:12b",
+    "llama3.1:8b",
+    "sqlcoder:7b",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -276,8 +286,37 @@ class ModelRunner:
         return results
 
     # ------------------------------------------------------------------
+    @staticmethod
+    def get_ollama_installed_models(ollama_base_url: str = "http://localhost:11434") -> Optional[Set[str]]:
+        """Query Ollama GET /api/tags without loading models into VRAM. Returns None if unreachable."""
+        base = (ollama_base_url or "http://localhost:11434").rstrip("/")
+        try:
+            resp = requests.get(f"{base}/api/tags", timeout=5)
+            if not resp.ok:
+                return None
+            data = resp.json() or {}
+            tags: Set[str] = set()
+            for m in data.get("models", []):
+                name = (m.get("name") or "").strip()
+                if name:
+                    tags.add(name)
+                    if name.endswith(":latest"):
+                        tags.add(name[:-7])
+            return tags
+        except Exception:
+            return None
+
     def check_models_available(self) -> Dict[str, bool]:
-        """Quick ping of each model via SQLGenerator.health_check()."""
+        """
+        Check which models are pulled in Ollama via /api/tags (zero VRAM swap),
+        falling back to per-model health_check() only if /api/tags is unavailable.
+        """
+        installed = self.get_ollama_installed_models(self.ollama_base_url)
+        if installed is not None:
+            return {
+                tag: (tag in installed or f"{tag}:latest" in installed)
+                for tag in self.models
+            }
         availability = {}
         for model_tag in self.models:
             hc = self._get_generator(model_tag).health_check()

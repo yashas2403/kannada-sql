@@ -64,8 +64,10 @@ def create_app() -> Flask:
 def _register_sql_components(app: Flask) -> None:
     app.extensions["sql_schema"] = None
     app.extensions["sql_generator"] = None
+    app.extensions["sql_generators"] = {}
     app.extensions["sql_executor"] = None
     app.extensions["translator"] = None
+    app.extensions["model_registry"] = []
 
     try:
         from packages.sql_query import IndicTranslator
@@ -85,21 +87,52 @@ def _register_sql_components(app: Flask) -> None:
 
     try:
         from packages.sql_query import QueryExecutor, SchemaAnalyzer, SQLGenerator
+        from packages.benchmark.model_runner import (
+            DEFAULT_BENCHMARK_MODELS, MODEL_CATALOGUE, ModelRunner,
+        )
 
         sa = SchemaAnalyzer(
             host=Config.POSTGRES_HOST, port=Config.POSTGRES_PORT,
             database=Config.POSTGRES_DB, user=Config.POSTGRES_USER,
             password=Config.POSTGRES_PASSWORD,
         )
+
+        # Check all 5 configured models via Ollama /api/tags (zero VRAM swap)
+        installed = ModelRunner.get_ollama_installed_models(Config.OLLAMA_BASE_URL)
+        registry = []
+        for tag in DEFAULT_BENCHMARK_MODELS:
+            meta = MODEL_CATALOGUE.get(tag, {})
+            avail = (
+                (tag in installed or f"{tag}:latest" in installed)
+                if installed is not None
+                else (tag == Config.SQL_LLM_MODEL)
+            )
+            registry.append({
+                "tag": tag,
+                "display_name": meta.get("display_name", tag),
+                "family": meta.get("family", "Ollama"),
+                "vram_gb": meta.get("vram_gb"),
+                "num_ctx": meta.get("num_ctx", 8192),
+                "num_predict": meta.get("num_predict", 512),
+                "available": avail,
+                "is_default": tag == Config.SQL_LLM_MODEL,
+            })
+
         sg = SQLGenerator(
             model_name=Config.SQL_LLM_MODEL,
             ollama_base_url=Config.OLLAMA_BASE_URL,
         )
-        hc = sg.health_check()
-        if not hc.get("ok"):
+        if installed is None:
+            hc = sg.health_check()
+            if not hc.get("ok"):
+                raise RuntimeError(
+                    f"Ollama health-check failed: {hc.get('error')} — {hc.get('hint', '')}"
+                )
+        elif not any(m["available"] for m in registry):
             raise RuntimeError(
-                f"Ollama health-check failed: {hc.get('error')} — {hc.get('hint', '')}"
+                "None of the configured Ollama models are pulled. Run e.g.: ollama pull qwen2.5-coder:7b"
             )
+
         qe = QueryExecutor(
             host=Config.POSTGRES_HOST, port=Config.POSTGRES_PORT,
             database=Config.POSTGRES_DB, user=Config.POSTGRES_USER,
@@ -111,10 +144,34 @@ def _register_sql_components(app: Flask) -> None:
 
         app.extensions["sql_schema"] = sa
         app.extensions["sql_generator"] = sg
+        app.extensions["sql_generators"] = {Config.SQL_LLM_MODEL: sg}
         app.extensions["sql_executor"] = qe
-        print(f"✅ SQL Query Feature: ENABLED  (db={Config.POSTGRES_DB})")
+        app.extensions["model_registry"] = registry
+
+        avail_count = sum(1 for m in registry if m["available"])
+        print(f"✅ SQL Query Feature: ENABLED  (db={Config.POSTGRES_DB}, models={avail_count}/{len(registry)})")
+        for m in registry:
+            mark = "✅" if m["available"] else "❌"
+            print(f"   {mark} {m['display_name']} ({m['tag']})")
     except Exception as exc:
         print(f"⚠️  SQL Query Feature: DISABLED — {exc}")
+
+
+def _get_or_create_generator(app: Flask, model_tag: str):
+    """Return cached SQLGenerator for any requested Ollama model tag."""
+    generators = app.extensions.setdefault("sql_generators", {})
+    if model_tag not in generators:
+        from packages.sql_query import SQLGenerator
+        from packages.benchmark.model_runner import MODEL_CATALOGUE
+
+        meta = MODEL_CATALOGUE.get(model_tag, {})
+        generators[model_tag] = SQLGenerator(
+            model_name=model_tag,
+            ollama_base_url=Config.OLLAMA_BASE_URL,
+            num_ctx=meta.get("num_ctx", 8192),
+            num_predict=meta.get("num_predict", 512),
+        )
+    return generators[model_tag]
 
 
 # ---------------------------------------------------------------------------
@@ -132,11 +189,30 @@ def _register_routes(app: Flask) -> None:
         sa = app.extensions.get("sql_schema")
         sg = app.extensions.get("sql_generator")
         qe = app.extensions.get("sql_executor")
+        registry = app.extensions.get("model_registry", [])
         return jsonify({
             "success": True,
             "sql_enabled": all([sa, sg, qe]),
             "database": Config.POSTGRES_DB,
             "model": Config.SQL_LLM_MODEL,
+            "models_available": sum(1 for m in registry if m.get("available")),
+            "models_total": len(registry),
+        })
+
+    @app.route("/api/models", methods=["GET"])
+    def list_models():
+        from packages.benchmark.model_runner import ModelRunner
+
+        registry = app.extensions.get("model_registry", [])
+        installed = ModelRunner.get_ollama_installed_models(Config.OLLAMA_BASE_URL)
+        if installed is not None:
+            for m in registry:
+                tag = m["tag"]
+                m["available"] = tag in installed or f"{tag}:latest" in installed
+        return jsonify({
+            "success": True,
+            "default_model": Config.SQL_LLM_MODEL,
+            "models": registry,
         })
 
     @app.route("/api/questions", methods=["GET"])
@@ -192,10 +268,16 @@ def _register_routes(app: Flask) -> None:
         question = data.get("question", "").strip()
         if not question:
             return jsonify({"success": False, "error": "No question provided"}), 400
+        requested_model = (data.get("model") or "").strip()
+        active_sg = (
+            _get_or_create_generator(app, requested_model)
+            if requested_model and requested_model != "active_backend"
+            else sg
+        )
 
         try:
             schema_desc = sa.generate_schema_description()
-            sql_result = sg.process_question(
+            sql_result = active_sg.process_question(
                 question,
                 schema_desc,
                 user_role="analyst",
@@ -246,82 +328,126 @@ def _register_routes(app: Flask) -> None:
             return jsonify({"success": False, "error": "questions dict required"}), 400
 
         gold_sql = (data.get("gold_sql") or "").strip()
-        requested_model = (data.get("model") or "").strip()
-        model_tag = (
-            Config.SQL_LLM_MODEL
-            if not requested_model or requested_model == "active_backend"
-            else requested_model
-        )
+        registry = app.extensions.get("model_registry", [])
+        avail_tags = [m["tag"] for m in registry if m.get("available")] or [Config.SQL_LLM_MODEL]
+
+        requested_models = data.get("models")
+        if isinstance(requested_models, list) and requested_models:
+            model_tags = []
+            for m in requested_models:
+                tag = Config.SQL_LLM_MODEL if m == "active_backend" else str(m).strip()
+                if tag == "all":
+                    for t in avail_tags:
+                        if t not in model_tags:
+                            model_tags.append(t)
+                elif tag and tag not in model_tags:
+                    model_tags.append(tag)
+        else:
+            requested_model = (data.get("model") or "").strip()
+            if requested_model == "all":
+                model_tags = list(avail_tags)
+            else:
+                model_tags = [
+                    Config.SQL_LLM_MODEL
+                    if not requested_model or requested_model == "active_backend"
+                    else requested_model
+                ]
+
+        if not model_tags:
+            model_tags = [Config.SQL_LLM_MODEL]
 
         try:
-            from packages.benchmark.model_runner import ModelRunner
+            from packages.benchmark.model_runner import ModelResult
             from packages.benchmark.evaluator import Evaluator
 
             schema_desc = sa.generate_schema_description()
-            runner = ModelRunner(
-                models=[model_tag],
-                schema_description=schema_desc,
-                ollama_base_url=Config.OLLAMA_BASE_URL,
-                user_role="analyst",
-                query_executor=qe,
-                schema_analyzer=sa,
-                enable_repair=True,
-            )
             evaluator = Evaluator(qe)
+            results_by_model = {}
 
-            out_results = {}
-            for lang, q_text in questions_map.items():
-                text = (q_text or "").strip()
-                if not text:
-                    continue
-                mr = runner.run_one("UI", text, lang, model_tag)
+            for model_tag in model_tags:
+                gen = _get_or_create_generator(app, model_tag)
+                model_out = {}
+                for lang, q_text in questions_map.items():
+                    text = (q_text or "").strip()
+                    if not text:
+                        continue
+                    gen_res = gen.generate_and_validate(
+                        question=text,
+                        schema_description=schema_desc,
+                        user_role="analyst",
+                        query_executor=qe,
+                        schema_analyzer=sa,
+                        max_repairs=2,
+                    )
+                    mr = ModelResult(
+                        question_id="UI",
+                        language=lang,
+                        model_tag=model_tag,
+                        model_name=model_tag,
+                        question_text=text,
+                        generated_sql=gen_res["sql"],
+                        is_valid_sql=gen_res["valid"],
+                        validation_error=gen_res["validation_error"],
+                        latency_seconds=gen_res["latency_seconds"],
+                        error=gen_res["error"],
+                        raw_response=gen_res["raw_response"],
+                    )
 
-                rows = []
-                columns = []
-                row_count = 0
-                exec_match = None
-                exact_match = False
-                partial_match = 0.0
-                exec_error = mr.error or mr.validation_error
+                    rows = []
+                    columns = []
+                    row_count = 0
+                    exec_match = None
+                    exact_match = False
+                    partial_match = 0.0
+                    exec_error = mr.error or mr.validation_error
 
-                if mr.generated_sql and mr.is_valid_sql:
-                    if gold_sql:
-                        er, m_rows = evaluator.evaluate_one(mr, gold_sql)
-                        exec_match = er.execution_match
-                        exact_match = er.exact_match
-                        partial_match = er.partial_match
-                        exec_error = er.execution_error
-                        if m_rows is not None:
-                            cols = list(m_rows[0].keys()) if m_rows else []
-                            fmt = qe.format_results(m_rows, cols)
-                            rows = fmt["formatted_rows"]
-                            columns = cols
-                            row_count = len(m_rows)
-                    else:
-                        exec_res = qe.execute_query(mr.generated_sql)
-                        if exec_res.get("success"):
-                            fmt = qe.format_results(exec_res["rows"], exec_res["columns"])
-                            rows = fmt["formatted_rows"]
-                            columns = exec_res["columns"]
-                            row_count = exec_res["row_count"]
+                    if mr.generated_sql and mr.is_valid_sql:
+                        if gold_sql:
+                            er, m_rows = evaluator.evaluate_one(mr, gold_sql)
+                            exec_match = er.execution_match
+                            exact_match = er.exact_match
+                            partial_match = er.partial_match
+                            exec_error = er.execution_error
+                            if m_rows is not None:
+                                cols = list(m_rows[0].keys()) if m_rows else []
+                                fmt = qe.format_results(m_rows, cols)
+                                rows = fmt["formatted_rows"]
+                                columns = cols
+                                row_count = len(m_rows)
                         else:
-                            exec_error = exec_res.get("error")
+                            exec_res = qe.execute_query(mr.generated_sql)
+                            if exec_res.get("success"):
+                                fmt = qe.format_results(exec_res["rows"], exec_res["columns"])
+                                rows = fmt["formatted_rows"]
+                                columns = exec_res["columns"]
+                                row_count = exec_res["row_count"]
+                            else:
+                                exec_error = exec_res.get("error")
 
-                out_results[lang] = {
-                    "generated_sql": mr.generated_sql or "",
-                    "is_valid_sql": mr.is_valid_sql,
-                    "exact_match": exact_match,
-                    "partial_match": partial_match,
-                    "execution_match": exec_match,
-                    "explanation": "",
-                    "rows": rows,
-                    "columns": columns,
-                    "row_count": row_count,
-                    "latency_seconds": mr.latency_seconds,
-                    "error": exec_error,
-                }
+                    model_out[lang] = {
+                        "model": model_tag,
+                        "generated_sql": mr.generated_sql or "",
+                        "is_valid_sql": mr.is_valid_sql,
+                        "exact_match": exact_match,
+                        "partial_match": partial_match,
+                        "execution_match": exec_match,
+                        "explanation": "",
+                        "rows": rows,
+                        "columns": columns,
+                        "row_count": row_count,
+                        "latency_seconds": mr.latency_seconds,
+                        "error": exec_error,
+                    }
+                results_by_model[model_tag] = model_out
 
-            return jsonify({"success": True, "model": model_tag, "results": out_results})
+            primary_model = model_tags[0]
+            return jsonify({
+                "success": True,
+                "model": primary_model,
+                "models": model_tags,
+                "results": results_by_model.get(primary_model, {}),
+                "results_by_model": results_by_model,
+            })
         except Exception as exc:
             return jsonify({"success": False, "error": str(exc)}), 500
 

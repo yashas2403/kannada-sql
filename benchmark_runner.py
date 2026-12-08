@@ -53,7 +53,7 @@ from packages.sql_query.query_executor  import QueryExecutor
 from packages.benchmark import (
     BenchmarkDataset, ModelRunner, Evaluator, ReportGenerator,
 )
-from packages.benchmark.model_runner import MODEL_CATALOGUE, ModelResult
+from packages.benchmark.model_runner import DEFAULT_BENCHMARK_MODELS, MODEL_CATALOGUE, ModelResult
 
 # ---------------------------------------------------------------------------
 logging.basicConfig(
@@ -67,13 +67,7 @@ logger = logging.getLogger(__name__)
 # Default benchmark configuration
 # Edit these or override via CLI flags.
 # ---------------------------------------------------------------------------
-DEFAULT_MODELS = [
-    "qwen2.5-coder:7b",        # Qwen — best overall NL→SQL accuracy at 7B
-    "deepseek-coder:6.7b",     # DeepSeek — strong SQL specialist
-    "gemma3:12b",              # Gemma — Google's OSS model
-    "llama3.1:8b",             # Llama 3.1 — GPT-OSS representative
-    "sqlcoder:7b",             # SQLCoder — Defog SQL specialist
-]
+DEFAULT_MODELS = list(DEFAULT_BENCHMARK_MODELS)
 
 DEFAULT_LANGUAGES = ["english", "kanglish", "kannada"]
 

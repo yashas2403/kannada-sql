@@ -34,7 +34,15 @@
     const state = {
         mode: 'llm', // 'translator' | 'llm'
         questions: [...SAMPLE_QUESTIONS],
-        lastResults: null,
+        models: [
+            { tag: 'qwen2.5-coder:7b', display_name: 'Qwen2.5-Coder 7B', vram_gb: 4.7, available: true, is_default: true },
+        ],
+        defaultModel: 'qwen2.5-coder:7b',
+        modelSelectionMode: 'single', // 'single' | 'multiple'
+        selectedModels: ['qwen2.5-coder:7b'],
+        activeResultModel: null,
+        lastResultsByModel: null,
+        lastGoldSql: '',
         batchRunning: false,
         batchStopRequested: false,
         batchRecords: [],
@@ -59,12 +67,14 @@
             'indicHfModelGroup', 'indicHfModelSelect', 'indicApiTokenInput',
             'toggleApiKeyBtn', 'testTranslateBtn',
             'sourceLangSelect', 'kanglishHandlingSelect', 'translatorActionSelect', 'translatorApiStatus',
-            'llmModelSelect', 'llmRouteSelect', 'evalJsonFileInput', 'showContractBtn',
+            'llmRouteSelect', 'evalJsonFileInput', 'showContractBtn',
+            'modelSelectorGrid', 'selectedModelsCountBadge',
+            'modelSelectSingleBtn', 'modelSelectMultiBtn', 'selectAllModelsBtn', 'selectDefaultModelBtn',
             'presetQuestionSelect', 'prevQuestionBtn', 'nextQuestionBtn', 'questionsJsonInput',
             'inputEnglish', 'inputKanglish', 'inputKannada', 'goldSqlInput',
             'runAllBtn', 'runDatasetBtn', 'stopDatasetBtn', 'compareManualBtn', 'clearAllBtn', 'globalRunStatus',
-            'batchResultsSection', 'batchProgressText', 'batchOverallBadge', 'batchSummaryCards', 'batchResultsBody',
-            'summarySection', 'consistencyBadge', 'accuracySummaryCards', 'resultsSection',
+            'batchResultsSection', 'batchProgressText', 'batchOverallBadge', 'batchModelLeaderboard', 'batchSummaryCards', 'batchResultsBody',
+            'summarySection', 'consistencyBadge', 'multiModelMatrixContainer', 'modelViewTabs', 'accuracySummaryCards', 'resultsSection',
             'importedBenchmarkSection', 'importedBenchmarkContent', 'closeImportedBtn',
             'contractModal', 'contractBackdrop', 'closeContractModalBtn',
             'manualCompareModal', 'manualBackdrop', 'closeManualModalBtn', 'cancelManualBtn',
@@ -157,6 +167,12 @@
         // Test IndicTrans2 API
         el.testTranslateBtn.addEventListener('click', handleTestTranslateApi);
 
+        // Model selection controls
+        el.modelSelectSingleBtn.addEventListener('click', () => setModelSelectionMode('single'));
+        el.modelSelectMultiBtn.addEventListener('click', () => setModelSelectionMode('multiple'));
+        el.selectAllModelsBtn.addEventListener('click', selectAllAvailableModels);
+        el.selectDefaultModelBtn.addEventListener('click', selectDefaultModelOnly);
+
         // Preset question & JSON upload
         el.presetQuestionSelect.addEventListener('change', handleSelectPreset);
         el.prevQuestionBtn.addEventListener('click', () => stepQuestion(-1));
@@ -212,9 +228,27 @@
             if (el.backendStatusBadge) {
                 el.backendStatusBadge.className = health.sql_enabled ? 'status-pill online' : 'status-pill offline';
                 el.backendStatusBadge.innerHTML = health.sql_enabled
-                    ? `<i class="fas fa-circle"></i> Connected (${escapeHtml(health.database || 'DB')})`
+                    ? `<i class="fas fa-circle"></i> Connected (${escapeHtml(health.database || 'DB')} • ${health.models_available ?? 1}/${health.models_total ?? 1} models)`
                     : '<i class="fas fa-circle"></i> SQL Disabled';
             }
+
+            try {
+                const mData = await BackendApi.fetchModels(el.backendUrlInput.value);
+                if (Array.isArray(mData.models) && mData.models.length > 0) {
+                    state.models = mData.models;
+                    state.defaultModel = mData.default_model || mData.models[0].tag;
+                    const firstAvail = mData.models.find((m) => m.available)?.tag || state.defaultModel;
+                    state.selectedModels = [
+                        mData.models.some((m) => m.tag === state.defaultModel && m.available)
+                            ? state.defaultModel
+                            : firstAvail,
+                    ];
+                }
+            } catch (_) {
+                /* keep fallback model */
+            }
+            renderModelSelector();
+
             const qs = await BackendApi.fetchQuestions(el.backendUrlInput.value);
             if (Array.isArray(qs) && qs.length > 0) {
                 state.questions = qs;
@@ -223,11 +257,104 @@
                 handleSelectPreset();
             }
         } catch (_) {
+            renderModelSelector();
             if (el.backendStatusBadge) {
                 el.backendStatusBadge.className = 'status-pill offline';
                 el.backendStatusBadge.innerHTML = '<i class="fas fa-circle"></i> Backend Offline';
             }
         }
+    }
+
+    function setModelSelectionMode(mode) {
+        state.modelSelectionMode = mode === 'multiple' ? 'multiple' : 'single';
+        el.modelSelectSingleBtn.classList.toggle('active', state.modelSelectionMode === 'single');
+        el.modelSelectMultiBtn.classList.toggle('active', state.modelSelectionMode === 'multiple');
+        if (state.modelSelectionMode === 'single' && state.selectedModels.length > 1) {
+            state.selectedModels = [state.selectedModels[0]];
+        }
+        renderModelSelector();
+    }
+
+    function selectAllAvailableModels() {
+        const avail = state.models.filter((m) => m.available).map((m) => m.tag);
+        if (avail.length === 0) return;
+        state.modelSelectionMode = 'multiple';
+        el.modelSelectSingleBtn.classList.remove('active');
+        el.modelSelectMultiBtn.classList.add('active');
+        state.selectedModels = avail;
+        renderModelSelector();
+    }
+
+    function selectDefaultModelOnly() {
+        const defAvail = state.models.find((m) => m.tag === state.defaultModel && m.available);
+        const pick = defAvail ? defAvail.tag : (state.models.find((m) => m.available)?.tag || state.defaultModel);
+        state.modelSelectionMode = 'single';
+        el.modelSelectSingleBtn.classList.add('active');
+        el.modelSelectMultiBtn.classList.remove('active');
+        state.selectedModels = [pick];
+        renderModelSelector();
+    }
+
+    function toggleModelSelection(tag) {
+        const meta = state.models.find((m) => m.tag === tag);
+        if (!meta || !meta.available) return;
+
+        if (state.modelSelectionMode === 'single') {
+            state.selectedModels = [tag];
+        } else {
+            const exists = state.selectedModels.includes(tag);
+            if (exists) {
+                if (state.selectedModels.length === 1) {
+                    setGlobalStatus('Keep at least one model selected.', 'error');
+                    return;
+                }
+                state.selectedModels = state.selectedModels.filter((t) => t !== tag);
+            } else {
+                state.selectedModels = [...state.selectedModels, tag];
+            }
+        }
+        renderModelSelector();
+    }
+
+    function getModelDisplayName(tag) {
+        return state.models.find((m) => m.tag === tag)?.display_name || tag;
+    }
+
+    function renderModelSelector() {
+        if (!el.modelSelectorGrid) return;
+        const availCount = state.models.filter((m) => m.available).length;
+        el.selectedModelsCountBadge.textContent =
+            `${state.selectedModels.length} selected (${availCount}/${state.models.length} available in Ollama)`;
+
+        el.modelSelectorGrid.innerHTML = state.models
+            .map((m) => {
+                const isSelected = state.selectedModels.includes(m.tag);
+                const cls = [
+                    'model-chip',
+                    isSelected ? 'selected' : '',
+                    !m.available ? 'unavailable' : '',
+                ]
+                    .filter(Boolean)
+                    .join(' ');
+                const title = m.available
+                    ? `${m.display_name} (${m.tag})`
+                    : `${m.tag} not found in Ollama — run: ollama pull ${m.tag}`;
+                const vram = m.vram_gb ? `${m.vram_gb}GB` : '';
+                return `
+                    <button type="button" class="${cls}" data-model-tag="${escapeAttr(m.tag)}" title="${escapeAttr(title)}" ${!m.available ? 'disabled' : ''}>
+                        <span class="model-dot"></span>
+                        <span>${escapeHtml(m.display_name || m.tag)}</span>
+                        ${vram ? `<span class="model-vram">${escapeHtml(vram)}</span>` : ''}
+                    </button>
+                `;
+            })
+            .join('');
+
+        el.modelSelectorGrid.querySelectorAll('.model-chip:not(.unavailable)').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                toggleModelSelection(btn.getAttribute('data-model-tag'));
+            });
+        });
     }
 
     function getIndicTrans2Config() {
@@ -373,46 +500,160 @@
     }
 
     async function evaluateQuestion(inputs, goldSql, activeLangs) {
-        const perLangResults = {};
-        if (state.mode === 'llm' && el.llmRouteSelect.value === 'evaluator_endpoint') {
-            const payload = {
-                model: el.llmModelSelect.value,
-                gold_sql: goldSql,
-                questions: activeLangs.reduce((acc, l) => {
-                    acc[l] = inputs[l];
-                    return acc;
-                }, {}),
-            };
-            const resp = await BackendApi.runEvaluatorEndpoint(
-                el.backendUrlInput.value,
-                payload
-            );
+        const selectedModels = state.selectedModels.length ? state.selectedModels : [state.defaultModel];
+        const resultsByModel = {};
+
+        // Step 1: In Translator mode, translate non-English inputs ONCE, then run ALL selected SQL models on them
+        const effectiveQuestions = {};
+        const translationMeta = {};
+
+        if (state.mode === 'translator') {
             for (const lang of activeLangs) {
-                const r = resp.results?.[lang] || {};
-                const evaluation = SqlEvaluator.evaluatePair(r.generated_sql || '', goldSql, {
-                    is_valid_sql: r.is_valid_sql,
-                    execution_match: r.execution_match,
-                });
-                perLangResults[lang] = {
-                    lang,
-                    originalQuestion: inputs[lang],
-                    translatedText: null,
-                    generatedSql: r.generated_sql || '',
-                    explanation: r.explanation || '',
-                    rows: r.rows || [],
-                    columns: r.columns || [],
-                    rowCount: r.row_count ?? (r.rows ? r.rows.length : 0),
-                    latencySeconds: r.latency_seconds ?? 0,
-                    error: r.error || null,
-                    evaluation,
-                };
+                const original = inputs[lang];
+                const shouldTranslate =
+                    lang === 'kannada' ||
+                    (lang === 'kanglish' && el.kanglishHandlingSelect.value === 'translate_via_indic');
+
+                if (shouldTranslate) {
+                    try {
+                        const cfg = getIndicTrans2Config();
+                        const tr = await IndicTrans2Client.translateText({
+                            ...cfg,
+                            text: original,
+                        });
+                        effectiveQuestions[lang] = tr.translatedText;
+                        translationMeta[lang] = {
+                            translatedText: tr.translatedText,
+                            detectedSource: `${tr.srcLang} (${tr.provider})`,
+                            translationError: null,
+                        };
+                    } catch (err) {
+                        translationMeta[lang] = {
+                            translatedText: null,
+                            detectedSource: null,
+                            translationError: `Translation error: ${err.message}`,
+                        };
+                    }
+                } else {
+                    effectiveQuestions[lang] = original;
+                    translationMeta[lang] = {
+                        translatedText: null,
+                        detectedSource: null,
+                        translationError: null,
+                    };
+                }
+            }
+
+            if (el.translatorActionSelect.value === 'translate_only') {
+                const onlyModel = selectedModels[0];
+                const out = {};
+                for (const lang of activeLangs) {
+                    const tm = translationMeta[lang];
+                    out[lang] = {
+                        model: onlyModel,
+                        lang,
+                        originalQuestion: inputs[lang],
+                        translatedText: tm.translatedText,
+                        detectedSource: tm.detectedSource,
+                        generatedSql: '',
+                        explanation: tm.translatedText
+                            ? 'Translate-only mode selected (SQL generation skipped).'
+                            : `${LANG_META[lang].label} skipped translation in translate-only mode.`,
+                        rows: [],
+                        columns: [],
+                        rowCount: 0,
+                        latencySeconds: 0,
+                        error: tm.translationError,
+                        evaluation: SqlEvaluator.evaluatePair('', goldSql),
+                    };
+                }
+                resultsByModel[onlyModel] = out;
+                return resultsByModel;
             }
         } else {
             for (const lang of activeLangs) {
-                perLangResults[lang] = await processSingleLanguage(lang, inputs[lang], goldSql);
+                effectiveQuestions[lang] = inputs[lang];
+                translationMeta[lang] = { translatedText: null, detectedSource: null, translationError: null };
             }
         }
-        return perLangResults;
+
+        // Languages that succeeded translation (or didn't need translation)
+        const queryableLangs = activeLangs.filter((l) => !translationMeta[l].translationError && effectiveQuestions[l]);
+
+        const useEvaluatorEndpoint =
+            state.mode === 'translator' || el.llmRouteSelect.value === 'evaluator_endpoint';
+
+        if (useEvaluatorEndpoint) {
+            let resp = { results_by_model: {} };
+            if (queryableLangs.length > 0) {
+                const payload = {
+                    models: selectedModels,
+                    gold_sql: goldSql,
+                    questions: queryableLangs.reduce((acc, l) => {
+                        acc[l] = effectiveQuestions[l];
+                        return acc;
+                    }, {}),
+                };
+                resp = await BackendApi.runEvaluatorEndpoint(el.backendUrlInput.value, payload);
+            }
+
+            for (const modelTag of selectedModels) {
+                const rawModelMap = resp.results_by_model?.[modelTag] || (selectedModels.length === 1 ? resp.results : {}) || {};
+                const perLang = {};
+                for (const lang of activeLangs) {
+                    const tm = translationMeta[lang];
+                    if (tm.translationError) {
+                        perLang[lang] = {
+                            model: modelTag,
+                            lang,
+                            originalQuestion: inputs[lang],
+                            translatedText: null,
+                            detectedSource: null,
+                            generatedSql: '',
+                            explanation: '',
+                            rows: [],
+                            columns: [],
+                            rowCount: 0,
+                            latencySeconds: 0,
+                            error: tm.translationError,
+                            evaluation: SqlEvaluator.evaluatePair('', goldSql),
+                        };
+                        continue;
+                    }
+                    const r = rawModelMap[lang] || {};
+                    const evaluation = SqlEvaluator.evaluatePair(r.generated_sql || '', goldSql, {
+                        is_valid_sql: r.is_valid_sql,
+                        execution_match: r.execution_match,
+                    });
+                    perLang[lang] = {
+                        model: modelTag,
+                        lang,
+                        originalQuestion: inputs[lang],
+                        translatedText: tm.translatedText,
+                        detectedSource: tm.detectedSource,
+                        generatedSql: r.generated_sql || '',
+                        explanation: r.explanation || '',
+                        rows: r.rows || [],
+                        columns: r.columns || [],
+                        rowCount: r.row_count ?? (r.rows ? r.rows.length : 0),
+                        latencySeconds: r.latency_seconds ?? 0,
+                        error: r.error || null,
+                        evaluation,
+                    };
+                }
+                resultsByModel[modelTag] = perLang;
+            }
+        } else {
+            // Live /sql-query + Client Evaluator across every selected model
+            for (const modelTag of selectedModels) {
+                const perLang = {};
+                for (const lang of activeLangs) {
+                    perLang[lang] = await processSingleLanguage(lang, inputs[lang], goldSql, modelTag);
+                }
+                resultsByModel[modelTag] = perLang;
+            }
+        }
+        return resultsByModel;
     }
 
     async function runEvaluation(languages) {
@@ -431,18 +672,18 @@
 
         el.runAllBtn.disabled = true;
         el.runDatasetBtn.disabled = true;
+        const mCount = state.selectedModels.length;
         setGlobalStatus(
             state.mode === 'translator'
-                ? 'Running IndicTrans2 + Backend NL→SQL...'
-                : 'Running LLM evaluation...',
+                ? `Translating & running ${mCount} model(s)...`
+                : `Running ${mCount} selected model(s)...`,
             ''
         );
 
         try {
-            const perLangResults = await evaluateQuestion(inputs, goldSql, activeLangs);
-            state.lastResults = perLangResults;
-            renderResults(perLangResults, goldSql);
-            setGlobalStatus('Evaluation & SQL comparison completed.', 'success');
+            const resultsByModel = await evaluateQuestion(inputs, goldSql, activeLangs);
+            renderResults(resultsByModel, goldSql);
+            setGlobalStatus(`Completed evaluation across ${Object.keys(resultsByModel).length} model(s).`, 'success');
         } catch (err) {
             setGlobalStatus(err.message, 'error');
         } finally {
@@ -463,10 +704,12 @@
         el.batchResultsSection.style.display = 'block';
         el.batchResultsBody.innerHTML = '';
         el.batchSummaryCards.innerHTML = '';
+        if (el.batchModelLeaderboard) el.batchModelLeaderboard.style.display = 'none';
         el.batchResultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
         const langs = ['english', 'kanglish', 'kannada'];
         const total = state.questions.length;
+        const selectedModels = state.selectedModels.length ? state.selectedModels : [state.defaultModel];
 
         try {
             for (let i = 0; i < total; i++) {
@@ -475,7 +718,7 @@
                 el.presetQuestionSelect.value = String(i);
                 handleSelectPreset();
 
-                el.batchProgressText.textContent = `Running ${i + 1} / ${total}: ${q.id || `Q${i + 1}`} — ${q.english.slice(0, 60)}`;
+                el.batchProgressText.textContent = `Running ${i + 1} / ${total}: ${q.id || `Q${i + 1}`} across ${selectedModels.length} model(s) — ${q.english.slice(0, 50)}`;
                 setGlobalStatus(`Running dataset question ${i + 1}/${total} (${q.id || i + 1})...`, '');
 
                 const inputs = {
@@ -486,36 +729,41 @@
                 const goldSql = (q.gold_sql || '').trim();
                 const activeLangs = langs.filter((l) => Boolean(inputs[l]));
 
-                let perLangResults = {};
+                let resultsByModel = {};
                 try {
-                    perLangResults = await evaluateQuestion(inputs, goldSql, activeLangs);
+                    resultsByModel = await evaluateQuestion(inputs, goldSql, activeLangs);
                 } catch (err) {
-                    for (const l of activeLangs) {
-                        perLangResults[l] = {
-                            lang: l,
-                            originalQuestion: inputs[l],
-                            translatedText: null,
-                            generatedSql: '',
-                            explanation: '',
-                            rows: [],
-                            columns: [],
-                            rowCount: 0,
-                            latencySeconds: 0,
-                            error: err.message,
-                            evaluation: SqlEvaluator.evaluatePair('', goldSql),
-                        };
+                    for (const modelTag of selectedModels) {
+                        const perLang = {};
+                        for (const l of activeLangs) {
+                            perLang[l] = {
+                                model: modelTag,
+                                lang: l,
+                                originalQuestion: inputs[l],
+                                translatedText: null,
+                                generatedSql: '',
+                                explanation: '',
+                                rows: [],
+                                columns: [],
+                                rowCount: 0,
+                                latencySeconds: 0,
+                                error: err.message,
+                                evaluation: SqlEvaluator.evaluatePair('', goldSql),
+                            };
+                        }
+                        resultsByModel[modelTag] = perLang;
                     }
                 }
 
-                state.batchRecords.push({ index: i, question: q, results: perLangResults });
+                state.batchRecords.push({ index: i, question: q, resultsByModel });
                 renderBatchSummary(state.batchRecords, total);
-                renderResults(perLangResults, goldSql, { autoScroll: false });
+                renderResults(resultsByModel, goldSql, { autoScroll: false });
             }
 
             const doneCount = state.batchRecords.length;
             const statusMsg = state.batchStopRequested
                 ? `Stopped after ${doneCount} / ${total} questions.`
-                : `Completed all ${doneCount} / ${total} questions!`;
+                : `Completed all ${doneCount} / ${total} questions across ${selectedModels.length} model(s)!`;
             el.batchProgressText.textContent = statusMsg;
             setGlobalStatus(statusMsg, 'success');
         } finally {
@@ -526,22 +774,93 @@
         }
     }
 
-    function formatBatchCell(res) {
-        if (!res) return '<span class="badge badge-neutral">-</span>';
-        const ev = res.evaluation;
-        if (ev.executionMatch === true) {
-            return `<span class="badge badge-success">✓ Match (${res.latencySeconds}s)</span>`;
+    function formatBatchCellMulti(rec, lang) {
+        const models = Object.keys(rec.resultsByModel || {});
+        if (models.length === 0) return '<span class="badge badge-neutral">-</span>';
+        if (models.length === 1) {
+            const res = rec.resultsByModel[models[0]]?.[lang];
+            if (!res) return '<span class="badge badge-neutral">-</span>';
+            const ev = res.evaluation;
+            if (ev.executionMatch === true) {
+                return `<span class="badge badge-success">✓ Match (${res.latencySeconds}s)</span>`;
+            }
+            if (ev.executionMatch === false) {
+                return `<span class="badge badge-danger">${ev.isValidSql ? '✗ Diff' : '✗ Invalid'} (${res.latencySeconds}s)</span>`;
+            }
+            return `<span class="badge badge-warning">${ev.accuracyPercent}% (${res.latencySeconds}s)</span>`;
         }
-        if (ev.executionMatch === false) {
-            return `<span class="badge badge-danger">${ev.isValidSql ? '✗ Diff' : '✗ Invalid'} (${res.latencySeconds}s)</span>`;
-        }
-        return `<span class="badge badge-warning">${ev.accuracyPercent}% (${res.latencySeconds}s)</span>`;
+
+        // Multiple models: show hits/total badge
+        let hits = 0;
+        let total = 0;
+        models.forEach((m) => {
+            const res = rec.resultsByModel[m]?.[lang];
+            if (!res) return;
+            total += 1;
+            if (res.evaluation.executionMatch === true) hits += 1;
+        });
+        const badgeCls = hits === total && total > 0 ? 'badge-success' : hits > 0 ? 'badge-warning' : 'badge-danger';
+        return `<span class="badge ${badgeCls}">${hits}/${total} models</span>`;
     }
 
     function renderBatchSummary(records, total) {
         const langs = ['english', 'kanglish', 'kannada'];
+        const modelSet = new Set();
+        records.forEach((rec) => Object.keys(rec.resultsByModel || {}).forEach((m) => modelSet.add(m)));
+        const models = [...modelSet];
+
         let totalRuns = 0;
         let totalExecMatch = 0;
+
+        // Per-model leaderboard when multiple models ran
+        if (el.batchModelLeaderboard) {
+            if (models.length > 1) {
+                el.batchModelLeaderboard.style.display = 'block';
+                const rowsHtml = models
+                    .map((m) => {
+                        let mHits = 0;
+                        let mTotal = 0;
+                        let latSum = 0;
+                        let latCount = 0;
+                        const langCells = langs.map((l) => {
+                            let lh = 0;
+                            let lt = 0;
+                            records.forEach((rec) => {
+                                const r = rec.resultsByModel[m]?.[l];
+                                if (!r) return;
+                                latSum += Number(r.latencySeconds || 0);
+                                latCount += 1;
+                                if (typeof r.evaluation.executionMatch === 'boolean') {
+                                    lt += 1;
+                                    mTotal += 1;
+                                    if (r.evaluation.executionMatch) {
+                                        lh += 1;
+                                        mHits += 1;
+                                    }
+                                }
+                            });
+                            return lt > 0 ? `${Math.round((lh / lt) * 100)}% (${lh}/${lt})` : 'N/A';
+                        });
+                        const overallAcc = mTotal > 0 ? `${Math.round((mHits / mTotal) * 100)}%` : 'N/A';
+                        const avgLat = latCount > 0 ? `${(latSum / latCount).toFixed(2)}s` : '-';
+                        return `<tr>
+                            <td><strong>${escapeHtml(getModelDisplayName(m))}</strong></td>
+                            <td>${langCells[0]}</td>
+                            <td>${langCells[1]}</td>
+                            <td>${langCells[2]}</td>
+                            <td><strong>${overallAcc}</strong></td>
+                            <td>${avgLat}</td>
+                        </tr>`;
+                    })
+                    .join('');
+                el.batchModelLeaderboard.innerHTML = `<table class="db-table">
+                    <thead><tr><th>Model Leaderboard</th><th>English EX</th><th>Kanglish EX</th><th>Kannada EX</th><th>Overall EX</th><th>Avg Latency</th></tr></thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>`;
+            } else {
+                el.batchModelLeaderboard.style.display = 'none';
+            }
+        }
 
         el.batchSummaryCards.innerHTML = langs
             .map((lang) => {
@@ -553,19 +872,21 @@
                 let latSum = 0;
 
                 records.forEach((rec) => {
-                    const r = rec.results[lang];
-                    if (!r) return;
-                    count += 1;
-                    totalRuns += 1;
-                    if (r.evaluation.isValidSql) validCount += 1;
-                    if (typeof r.evaluation.executionMatch === 'boolean') {
-                        execTotal += 1;
-                        if (r.evaluation.executionMatch) {
-                            execHits += 1;
-                            totalExecMatch += 1;
+                    models.forEach((m) => {
+                        const r = rec.resultsByModel[m]?.[lang];
+                        if (!r) return;
+                        count += 1;
+                        totalRuns += 1;
+                        if (r.evaluation.isValidSql) validCount += 1;
+                        if (typeof r.evaluation.executionMatch === 'boolean') {
+                            execTotal += 1;
+                            if (r.evaluation.executionMatch) {
+                                execHits += 1;
+                                totalExecMatch += 1;
+                            }
                         }
-                    }
-                    latSum += Number(r.latencySeconds || 0);
+                        latSum += Number(r.latencySeconds || 0);
+                    });
                 });
 
                 const acc = execTotal > 0 ? Math.round((execHits / execTotal) * 100) : 0;
@@ -601,7 +922,7 @@
             .join('');
 
         const overallPct = totalRuns > 0 ? Math.round((totalExecMatch / totalRuns) * 100) : 0;
-        el.batchOverallBadge.textContent = `${records.length}/${total} Questions • Overall Exec Accuracy: ${overallPct}%`;
+        el.batchOverallBadge.textContent = `${records.length}/${total} Questions • ${models.length} Model(s) • Overall Exec Accuracy: ${overallPct}%`;
 
         el.batchResultsBody.innerHTML = records
             .map(
@@ -610,9 +931,9 @@
                     <td><strong>${escapeHtml(rec.question.id || `Q${idx + 1}`)}</strong></td>
                     <td>${escapeHtml(rec.question.domain || '-')}</td>
                     <td>${escapeHtml(rec.question.difficulty || '-')}</td>
-                    <td>${formatBatchCell(rec.results.english)}</td>
-                    <td>${formatBatchCell(rec.results.kanglish)}</td>
-                    <td>${formatBatchCell(rec.results.kannada)}</td>
+                    <td>${formatBatchCellMulti(rec, 'english')}</td>
+                    <td>${formatBatchCellMulti(rec, 'kanglish')}</td>
+                    <td>${formatBatchCellMulti(rec, 'kannada')}</td>
                     <td><button type="button" class="btn btn-outline btn-sm btn-inspect-batch" data-rec-idx="${idx}">Inspect</button></td>
                 </tr>`
             )
@@ -624,103 +945,45 @@
                 if (!rec) return;
                 el.presetQuestionSelect.value = String(rec.index);
                 handleSelectPreset();
-                renderResults(rec.results, (rec.question.gold_sql || '').trim());
+                renderResults(rec.resultsByModel, (rec.question.gold_sql || '').trim());
             });
         });
     }
 
-    async function processSingleLanguage(lang, questionText, goldSql) {
-        let queryTextForSql = questionText;
-        let translatedText = null;
-        let detectedSource = null;
-
-        // Step 1: If IndicTrans2 mode, translate Kannada (and optionally Kanglish) via IndicTrans2
-        const shouldTranslate =
-            state.mode === 'translator' &&
-            (lang === 'kannada' ||
-                (lang === 'kanglish' && el.kanglishHandlingSelect.value === 'translate_via_indic'));
-
-        if (shouldTranslate) {
-            try {
-                const cfg = getIndicTrans2Config();
-                const tr = await IndicTrans2Client.translateText({
-                    ...cfg,
-                    text: questionText,
-                });
-                translatedText = tr.translatedText;
-                detectedSource = `${tr.srcLang} (${tr.provider})`;
-                queryTextForSql = translatedText;
-            } catch (err) {
-                return {
-                    lang,
-                    originalQuestion: questionText,
-                    translatedText: null,
-                    detectedSource: null,
-                    generatedSql: '',
-                    explanation: '',
-                    rows: [],
-                    columns: [],
-                    rowCount: 0,
-                    latencySeconds: 0,
-                    error: `IndicTrans2 error: ${err.message}`,
-                    evaluation: SqlEvaluator.evaluatePair('', goldSql),
-                };
-            }
-        }
-
-        if (state.mode === 'translator' && el.translatorActionSelect.value === 'translate_only') {
-            return {
-                lang,
-                originalQuestion: questionText,
-                translatedText,
-                detectedSource,
-                generatedSql: '',
-                explanation: shouldTranslate
-                    ? 'Translate-only mode selected (SQL generation skipped).'
-                    : `${LANG_META[lang].label} skipped translation in translate-only mode.`,
-                rows: [],
-                columns: [],
-                rowCount: 0,
-                latencySeconds: 0,
-                error: null,
-                evaluation: SqlEvaluator.evaluatePair('', goldSql),
-            };
-        }
-
-        // Step 2: Evaluate via Backend /api/evaluate (generates SQL, runs PostgreSQL, compares against gold_sql)
+    async function processSingleLanguage(lang, questionText, goldSql, modelTag) {
+        const chosenModel = modelTag || state.selectedModels[0] || state.defaultModel;
         try {
-            const resp = await BackendApi.runEvaluatorEndpoint(el.backendUrlInput.value, {
-                model: el.llmModelSelect.value,
-                gold_sql: goldSql,
-                questions: { [lang]: queryTextForSql },
-            });
-            const r = resp.results?.[lang] || {};
-            const generatedSql = r.generated_sql || '';
+            const sqlResp = await BackendApi.runSqlQuery(
+                el.backendUrlInput.value,
+                questionText,
+                chosenModel
+            );
+            const generatedSql = sqlResp.sql || '';
             const evaluation = SqlEvaluator.evaluatePair(generatedSql, goldSql, {
-                is_valid_sql: r.is_valid_sql,
-                execution_match: r.execution_match,
+                is_valid_sql: sqlResp.success ? true : undefined,
             });
-
             return {
+                model: chosenModel,
                 lang,
                 originalQuestion: questionText,
-                translatedText,
-                detectedSource,
+                translatedText: null,
+                detectedSource: null,
                 generatedSql,
-                explanation: r.explanation || '',
-                rows: r.rows || [],
-                columns: r.columns || [],
-                rowCount: r.row_count ?? (r.rows ? r.rows.length : 0),
-                latencySeconds: r.latency_seconds ?? 0,
-                error: r.error || null,
+                explanation: sqlResp.explanation || '',
+                rows: sqlResp.results || [],
+                columns: sqlResp.columns || [],
+                rowCount: sqlResp.row_count ?? 0,
+                latencySeconds: sqlResp.execution_time ?? sqlResp.clientLatencySeconds ?? 0,
+                error: sqlResp.success ? null : sqlResp.error || 'SQL execution failed',
                 evaluation,
             };
         } catch (err) {
             return {
+                model: chosenModel,
                 lang,
                 originalQuestion: questionText,
-                translatedText,
-                detectedSource,
+                translatedText: null,
+                detectedSource: null,
                 generatedSql: '',
                 explanation: '',
                 rows: [],
@@ -769,24 +1032,122 @@
         setGlobalStatus('Offline SQL comparison complete.', 'success');
     }
 
-    function renderResults(resultsMap, goldSql, { autoScroll = true } = {}) {
-        const langs = Object.keys(resultsMap);
-        if (langs.length === 0) return;
+    function renderResults(resultsInput, goldSql, { autoScroll = true } = {}) {
+        // Normalize input: either { modelTag: { lang: item } } or legacy { lang: item }
+        const firstKey = Object.keys(resultsInput || {})[0];
+        if (!firstKey) return;
+
+        let resultsByModel = resultsInput;
+        if (LANG_META[firstKey]) {
+            const mKey = resultsInput[firstKey]?.model || state.selectedModels[0] || state.defaultModel;
+            resultsByModel = { [mKey]: resultsInput };
+        }
+
+        const modelKeys = Object.keys(resultsByModel);
+        if (modelKeys.length === 0) return;
+
+        state.lastResultsByModel = resultsByModel;
+        state.lastGoldSql = goldSql;
+        if (!state.activeResultModel || !resultsByModel[state.activeResultModel]) {
+            state.activeResultModel = modelKeys[0];
+        }
 
         el.summarySection.style.display = 'block';
         el.resultsSection.style.display = 'flex';
 
-        // Compute cross-lingual consistency (do generated SQLs match English's normalised SQL?)
+        // Multi-model comparison matrix + model tabs
+        if (modelKeys.length > 1) {
+            el.multiModelMatrixContainer.style.display = 'block';
+            el.modelViewTabs.style.display = 'flex';
+
+            const allLangs = ['english', 'kanglish', 'kannada'].filter((l) =>
+                modelKeys.some((m) => resultsByModel[m]?.[l])
+            );
+
+            const formatMatrixCell = (r) => {
+                if (!r) return '-';
+                const ev = r.evaluation;
+                if (ev.executionMatch === true) return `<span class="badge badge-success">✓ Match (${r.latencySeconds}s)</span>`;
+                if (ev.executionMatch === false) return `<span class="badge badge-danger">${ev.isValidSql ? '✗ Diff' : '✗ Invalid'} (${r.latencySeconds}s)</span>`;
+                return `<span class="badge badge-warning">${ev.accuracyPercent}% (${r.latencySeconds}s)</span>`;
+            };
+
+            const matrixRows = modelKeys
+                .map((m) => {
+                    const mMap = resultsByModel[m] || {};
+                    let hits = 0;
+                    let total = 0;
+                    let latSum = 0;
+                    let latN = 0;
+                    const cells = allLangs.map((l) => {
+                        const r = mMap[l];
+                        if (r) {
+                            latSum += Number(r.latencySeconds || 0);
+                            latN += 1;
+                            if (typeof r.evaluation.executionMatch === 'boolean') {
+                                total += 1;
+                                if (r.evaluation.executionMatch) hits += 1;
+                            }
+                        }
+                        return `<td>${formatMatrixCell(r)}</td>`;
+                    });
+                    const acc = total > 0 ? `${Math.round((hits / total) * 100)}% (${hits}/${total})` : 'N/A';
+                    const avgLat = latN > 0 ? `${(latSum / latN).toFixed(2)}s` : '-';
+                    return `<tr>
+                        <td><strong>${escapeHtml(getModelDisplayName(m))}</strong></td>
+                        ${cells.join('')}
+                        <td><strong>${acc}</strong></td>
+                        <td>${avgLat}</td>
+                    </tr>`;
+                })
+                .join('');
+
+            el.multiModelMatrixContainer.innerHTML = `<table class="db-table">
+                <thead>
+                    <tr>
+                        <th>Model</th>
+                        ${allLangs.map((l) => `<th>${escapeHtml(LANG_META[l].label)}</th>`).join('')}
+                        <th>Exec Accuracy</th>
+                        <th>Avg Latency</th>
+                    </tr>
+                </thead>
+                <tbody>${matrixRows}</tbody>
+            </table>`;
+
+            el.modelViewTabs.innerHTML = modelKeys
+                .map((m) => {
+                    const activeCls = m === state.activeResultModel ? 'active' : '';
+                    return `<button type="button" class="model-tab-btn ${activeCls}" data-view-model="${escapeAttr(m)}">${escapeHtml(getModelDisplayName(m))}</button>`;
+                })
+                .join('');
+
+            el.modelViewTabs.querySelectorAll('.model-tab-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.activeResultModel = btn.getAttribute('data-view-model');
+                    renderResults(state.lastResultsByModel, state.lastGoldSql, { autoScroll: false });
+                });
+            });
+        } else {
+            el.multiModelMatrixContainer.style.display = 'none';
+            el.modelViewTabs.style.display = 'none';
+        }
+
+        const resultsMap = resultsByModel[state.activeResultModel] || {};
+        const langs = Object.keys(resultsMap);
+        if (langs.length === 0) return;
+
+        // Compute cross-lingual consistency for active model
         const normSqls = langs
             .map((l) => SqlEvaluator.normaliseSql(resultsMap[l].generatedSql))
             .filter(Boolean);
         const allConsistent = normSqls.length > 1 && new Set(normSqls).size === 1;
+        const modelLabel = getModelDisplayName(state.activeResultModel);
         el.consistencyBadge.textContent =
             normSqls.length <= 1
-                ? 'Single-Language Run'
+                ? `${modelLabel} • Single-Language`
                 : allConsistent
-                  ? 'Cross-Lingual SQL: 100% Consistent'
-                  : `Cross-Lingual Variance: ${new Set(normSqls).size} distinct queries`;
+                  ? `${modelLabel} • Cross-Lingual SQL: 100% Consistent`
+                  : `${modelLabel} • ${new Set(normSqls).size} distinct queries`;
 
         // Render Summary Cards
         el.accuracySummaryCards.innerHTML = langs

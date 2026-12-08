@@ -76,19 +76,13 @@ class IndicTranslator:
     def _translate_via_local_indictrans2(self, text: str, src_lang: str, tgt_lang: str) -> str:
         import torch
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
-        try:
-            from IndicTransToolkit.processor import IndicProcessor
-        except ImportError:
-            from IndicTransToolkit import IndicProcessor
+        from IndicTransToolkit.processor import IndicProcessor
 
         if self._local_indic_bundle is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
-            hf_tok = self.hf_token or None
-            tokenizer = AutoTokenizer.from_pretrained(
-                self.indic_model_name, trust_remote_code=True, token=hf_tok
-            )
+            tokenizer = AutoTokenizer.from_pretrained(self.indic_model_name, trust_remote_code=True)
             model = AutoModelForSeq2SeqLM.from_pretrained(
-                self.indic_model_name, trust_remote_code=True, token=hf_tok
+                self.indic_model_name, trust_remote_code=True
             ).to(device)
             ip = IndicProcessor(inference=True)
             self._local_indic_bundle = (tokenizer, model, ip, device)

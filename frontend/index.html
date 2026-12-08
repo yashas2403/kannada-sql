@@ -162,21 +162,7 @@
 
             <!-- LLM Evaluator Config Panel -->
             <div id="llmConfigPanel" class="config-panel" style="display:none;">
-                <div class="config-grid">
-                    <div class="field-group">
-                        <label for="llmModelSelect">Target Local Model (Ollama)</label>
-                        <select id="llmModelSelect">
-                            <option value="active_backend" selected>Active Flask Model (Config.SQL_LLM_MODEL)</option>
-                            <option value="qwen2.5-coder:7b">qwen2.5-coder:7b (Qwen2.5-Coder 7B)</option>
-                            <option value="qwen2.5-coder:14b">qwen2.5-coder:14b (Qwen2.5-Coder 14B)</option>
-                            <option value="deepseek-coder:6.7b">deepseek-coder:6.7b (DeepSeek-Coder 6.7B)</option>
-                            <option value="deepseek-coder-v2:16b">deepseek-coder-v2:16b (DeepSeek-Coder-V2 16B)</option>
-                            <option value="gemma3:12b">gemma3:12b (Gemma 3 12B)</option>
-                            <option value="llama3.1:8b">llama3.1:8b (Llama 3.1 8B)</option>
-                            <option value="sqlcoder:7b">sqlcoder:7b (SQLCoder 7B)</option>
-                        </select>
-                    </div>
-
+                <div class="config-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
                     <div class="field-group">
                         <label for="llmRouteSelect">Evaluation Engine</label>
                         <select id="llmRouteSelect">
@@ -200,8 +186,27 @@
                 </div>
                 <div class="config-note">
                     <i class="fas fa-flask"></i>
-                    <span>In <strong>Live /sql-query</strong> mode, all 3 languages are sent directly to your unmodified Flask backend and scored against your DB Reference SQL using <code>evaluator.py</code>'s Exact Match &amp; Partial Match rules. Switch to <code>POST /api/evaluate</code> once you wire <code>evaluator.py</code> into <code>app.py</code>.</span>
+                    <span><code>POST /api/evaluate</code> runs every selected model directly through <code>ModelRunner</code> + <code>Evaluator</code> and compares PostgreSQL results against your Reference SQL.</span>
                 </div>
+            </div>
+
+            <!-- Shared SQL Model Selection (Works in BOTH Translator & LLM modes) -->
+            <div class="model-selector-section">
+                <div class="model-selector-header">
+                    <div>
+                        <span class="model-selector-title"><i class="fas fa-microchip"></i> Target SQL Models</span>
+                        <span id="selectedModelsCountBadge" class="hint">Loading models...</span>
+                    </div>
+                    <div class="model-selector-actions">
+                        <div class="model-selection-mode" role="group" aria-label="Model Selection Mode">
+                            <button id="modelSelectSingleBtn" class="btn-sel-mode active" type="button" data-sel-mode="single">Single</button>
+                            <button id="modelSelectMultiBtn" class="btn-sel-mode" type="button" data-sel-mode="multiple">Multiple</button>
+                        </div>
+                        <button id="selectAllModelsBtn" class="btn btn-outline btn-sm" type="button">Select All</button>
+                        <button id="selectDefaultModelBtn" class="btn btn-ghost btn-sm" type="button">Default Only</button>
+                    </div>
+                </div>
+                <div id="modelSelectorGrid" class="model-pills-grid"></div>
             </div>
         </section>
 
@@ -324,6 +329,7 @@
                 </div>
                 <span id="batchOverallBadge" class="consistency-pill"></span>
             </div>
+            <div id="batchModelLeaderboard" class="db-rows-box" style="display:none; margin-top:0.85rem;"></div>
             <div class="accuracy-cards-grid" id="batchSummaryCards"></div>
             <div class="db-rows-box" style="margin-top:1rem;">
                 <table class="db-table">
@@ -350,6 +356,8 @@
                 <span id="consistencyBadge" class="consistency-pill"></span>
             </div>
 
+            <div id="multiModelMatrixContainer" class="db-rows-box" style="display:none; margin-bottom:1rem;"></div>
+            <div id="modelViewTabs" class="model-tabs" style="display:none; margin-bottom:0.9rem;"></div>
             <div class="accuracy-cards-grid" id="accuracySummaryCards"></div>
         </section>
 

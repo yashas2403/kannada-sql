@@ -21,6 +21,15 @@ window.BackendApi = (function () {
         return data;
     }
 
+    async function fetchModels(baseUrl) {
+        const res = await fetch(`${normalizeBaseUrl(baseUrl)}/api/models`, { method: 'GET' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+            throw new Error(data.error || `Failed to load models (HTTP ${res.status})`);
+        }
+        return data;
+    }
+
     async function fetchQuestions(baseUrl) {
         const res = await fetch(`${normalizeBaseUrl(baseUrl)}/api/questions`, { method: 'GET' });
         const data = await res.json().catch(() => ({}));
@@ -30,12 +39,14 @@ window.BackendApi = (function () {
         return data.questions || [];
     }
 
-    async function runSqlQuery(baseUrl, question) {
+    async function runSqlQuery(baseUrl, question, model) {
         const t0 = performance.now();
+        const body = { question };
+        if (model) body.model = model;
         const res = await fetch(`${normalizeBaseUrl(baseUrl)}/sql-query`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question }),
+            body: JSON.stringify(body),
         });
         const elapsed = (performance.now() - t0) / 1000;
         const data = await res.json().catch(() => ({}));
@@ -62,6 +73,7 @@ window.BackendApi = (function () {
 
     return {
         fetchHealth,
+        fetchModels,
         fetchQuestions,
         runSqlQuery,
         runEvaluatorEndpoint,
