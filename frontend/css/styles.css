@@ -272,6 +272,10 @@ code, pre, .sql-textarea {
     gap: 1rem;
 }
 
+.config-grid-indic {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .field-group {
     display: flex;
     flex-direction: column;

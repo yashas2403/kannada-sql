@@ -5,7 +5,9 @@
 (function () {
     const TOKEN_KEY = 'nl2sql_access_token';
     const BACKEND_URL_KEY = 'nl2sql_backend_url';
-    const TRANSLATE_API_KEY_STORAGE = 'nl2sql_google_translate_key';
+    const INDIC_TOKEN_STORAGE = 'nl2sql_indictrans2_token';
+    const INDIC_ENDPOINT_STORAGE = 'nl2sql_indictrans2_endpoint';
+    const INDIC_PROVIDER_STORAGE = 'nl2sql_indictrans2_provider';
 
     const SAMPLE_QUESTIONS = [
         {
@@ -73,8 +75,10 @@
         const ids = [
             'backendUrlInput', 'authStatusBadge', 'openLoginBtn', 'logoutBtn',
             'modeTranslatorBtn', 'modeLlmBtn', 'translatorConfigPanel', 'llmConfigPanel',
-            'googleApiKeyInput', 'toggleApiKeyBtn', 'testTranslateBtn',
-            'sourceLangSelect', 'translatorActionSelect', 'translatorApiStatus',
+            'indicProviderSelect', 'indicEndpointGroup', 'indicEndpointInput',
+            'indicHfModelGroup', 'indicHfModelSelect', 'indicApiTokenInput',
+            'toggleApiKeyBtn', 'testTranslateBtn',
+            'sourceLangSelect', 'kanglishHandlingSelect', 'translatorActionSelect', 'translatorApiStatus',
             'llmModelSelect', 'llmRouteSelect', 'evalJsonFileInput', 'showContractBtn',
             'presetQuestionSelect', 'questionsJsonInput',
             'inputEnglish', 'inputKanglish', 'inputKannada', 'goldSqlInput',
@@ -104,8 +108,22 @@
         const savedUrl = localStorage.getItem(BACKEND_URL_KEY);
         if (savedUrl) el.backendUrlInput.value = savedUrl;
 
-        const savedKey = sessionStorage.getItem(TRANSLATE_API_KEY_STORAGE);
-        if (savedKey) el.googleApiKeyInput.value = savedKey;
+        const savedProvider = localStorage.getItem(INDIC_PROVIDER_STORAGE);
+        if (savedProvider) el.indicProviderSelect.value = savedProvider;
+
+        const savedEndpoint = localStorage.getItem(INDIC_ENDPOINT_STORAGE);
+        if (savedEndpoint) el.indicEndpointInput.value = savedEndpoint;
+
+        const savedToken = sessionStorage.getItem(INDIC_TOKEN_STORAGE);
+        if (savedToken) el.indicApiTokenInput.value = savedToken;
+
+        syncIndicProviderUI();
+    }
+
+    function syncIndicProviderUI() {
+        const isHf = el.indicProviderSelect.value === 'huggingface';
+        el.indicEndpointGroup.style.display = isHf ? 'none' : 'flex';
+        el.indicHfModelGroup.style.display = isHf ? 'flex' : 'none';
     }
 
     function populatePresetSelect() {
@@ -123,24 +141,31 @@
         el.modeTranslatorBtn.addEventListener('click', () => setMode('translator'));
         el.modeLlmBtn.addEventListener('click', () => setMode('llm'));
 
-        // Persist backend URL & API key in session
+        // Persist backend URL & IndicTrans2 settings
         el.backendUrlInput.addEventListener('change', () => {
             localStorage.setItem(BACKEND_URL_KEY, el.backendUrlInput.value.trim());
         });
-        el.googleApiKeyInput.addEventListener('input', () => {
-            sessionStorage.setItem(TRANSLATE_API_KEY_STORAGE, el.googleApiKeyInput.value.trim());
+        el.indicProviderSelect.addEventListener('change', () => {
+            localStorage.setItem(INDIC_PROVIDER_STORAGE, el.indicProviderSelect.value);
+            syncIndicProviderUI();
+        });
+        el.indicEndpointInput.addEventListener('change', () => {
+            localStorage.setItem(INDIC_ENDPOINT_STORAGE, el.indicEndpointInput.value.trim());
+        });
+        el.indicApiTokenInput.addEventListener('input', () => {
+            sessionStorage.setItem(INDIC_TOKEN_STORAGE, el.indicApiTokenInput.value.trim());
         });
 
-        // Show/Hide API key
+        // Show/Hide API token
         el.toggleApiKeyBtn.addEventListener('click', () => {
-            const isPwd = el.googleApiKeyInput.type === 'password';
-            el.googleApiKeyInput.type = isPwd ? 'text' : 'password';
+            const isPwd = el.indicApiTokenInput.type === 'password';
+            el.indicApiTokenInput.type = isPwd ? 'text' : 'password';
             el.toggleApiKeyBtn.innerHTML = isPwd
                 ? '<i class="fas fa-eye-slash"></i>'
                 : '<i class="fas fa-eye"></i>';
         });
 
-        // Test Google Translate API
+        // Test IndicTrans2 API
         el.testTranslateBtn.addEventListener('click', handleTestTranslateApi);
 
         // Preset question & JSON upload
@@ -255,12 +280,22 @@
         updateAuthBadge(null);
     }
 
+    function getIndicTrans2Config() {
+        return {
+            provider: el.indicProviderSelect.value,
+            endpointUrl: el.indicEndpointInput.value.trim(),
+            hfModel: el.indicHfModelSelect.value,
+            apiToken: el.indicApiTokenInput.value.trim(),
+            srcLang: el.sourceLangSelect.value,
+            tgtLang: 'eng_Latn',
+        };
+    }
+
     async function handleTestTranslateApi() {
-        const apiKey = el.googleApiKeyInput.value.trim();
-        el.translatorApiStatus.textContent = 'Testing...';
+        el.translatorApiStatus.textContent = 'Testing IndicTrans2...';
         el.translatorApiStatus.className = 'inline-status';
         try {
-            const res = await GoogleTranslator.testConnection(apiKey);
+            const res = await IndicTrans2Client.testConnection(getIndicTrans2Config());
             el.translatorApiStatus.textContent = `Connected ("ನಮಸ್ಕಾರ" → "${res.translatedText}")`;
             el.translatorApiStatus.className = 'inline-status ok';
         } catch (err) {
@@ -397,7 +432,7 @@
         el.runAllBtn.disabled = true;
         setGlobalStatus(
             state.mode === 'translator'
-                ? 'Running Google Translate + Backend NL→SQL...'
+                ? 'Running IndicTrans2 + Backend NL→SQL...'
                 : 'Running LLM evaluation...',
             ''
         );
@@ -462,36 +497,57 @@
         let translatedText = null;
         let detectedSource = null;
 
-        // Step 1: If Google Translator mode, translate non-English inputs via Google Translate API
-        if (state.mode === 'translator' && lang !== 'english') {
-            const apiKey = el.googleApiKeyInput.value.trim();
-            const source = el.sourceLangSelect.value;
-            const tr = await GoogleTranslator.translateText({
-                text: questionText,
-                apiKey,
-                source,
-                target: 'en',
-            });
-            translatedText = tr.translatedText;
-            detectedSource = tr.detectedSourceLanguage;
-            queryTextForSql = translatedText;
+        // Step 1: If IndicTrans2 mode, translate Kannada (and optionally Kanglish) via IndicTrans2
+        const shouldTranslate =
+            state.mode === 'translator' &&
+            (lang === 'kannada' ||
+                (lang === 'kanglish' && el.kanglishHandlingSelect.value === 'translate_via_indic'));
 
-            if (el.translatorActionSelect.value === 'translate_only') {
+        if (shouldTranslate) {
+            try {
+                const cfg = getIndicTrans2Config();
+                const tr = await IndicTrans2Client.translateText({
+                    ...cfg,
+                    text: questionText,
+                });
+                translatedText = tr.translatedText;
+                detectedSource = `${tr.srcLang} (${tr.provider})`;
+                queryTextForSql = translatedText;
+            } catch (err) {
                 return {
                     lang,
                     originalQuestion: questionText,
-                    translatedText,
-                    detectedSource,
+                    translatedText: null,
+                    detectedSource: null,
                     generatedSql: '',
-                    explanation: 'Translate-only mode selected (SQL generation skipped).',
+                    explanation: '',
                     rows: [],
                     columns: [],
                     rowCount: 0,
                     latencySeconds: 0,
-                    error: null,
+                    error: `IndicTrans2 error: ${err.message}`,
                     evaluation: SqlEvaluator.evaluatePair('', goldSql),
                 };
             }
+        }
+
+        if (state.mode === 'translator' && el.translatorActionSelect.value === 'translate_only') {
+            return {
+                lang,
+                originalQuestion: questionText,
+                translatedText,
+                detectedSource,
+                generatedSql: '',
+                explanation: shouldTranslate
+                    ? 'Translate-only mode selected (SQL generation skipped).'
+                    : `${LANG_META[lang].label} skipped translation in translate-only mode.`,
+                rows: [],
+                columns: [],
+                rowCount: 0,
+                latencySeconds: 0,
+                error: null,
+                evaluation: SqlEvaluator.evaluatePair('', goldSql),
+            };
         }
 
         // Step 2: Send question to Flask POST /sql-query
@@ -675,7 +731,7 @@
         const translatedHtml = item.translatedText
             ? `<div class="translated-banner">
                     <i class="fas fa-language"></i>
-                    <span><strong>Google Translated (${escapeHtml(item.detectedSource || 'auto')} → en):</strong> ${escapeHtml(item.translatedText)}</span>
+                    <span><strong>IndicTrans2 (${escapeHtml(item.detectedSource || 'kan_Knda')} → eng_Latn):</strong> ${escapeHtml(item.translatedText)}</span>
                </div>`
             : '';
 
