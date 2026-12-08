@@ -40,7 +40,7 @@
             <div class="mode-bar-header">
                 <div>
                     <h2><i class="fas fa-sliders-h"></i> Pipeline Mode</h2>
-                    <p class="muted">Choose whether to translate via Google Translate API first or evaluate directly with the local LLM (`evaluator.py`).</p>
+                    <p class="muted">Choose whether to translate via IndicTrans2 (AI4Bharat) first or evaluate directly with the local LLM (<code>evaluator.py</code>).</p>
                 </div>
                 <div class="mode-toggle" role="tablist" aria-label="Pipeline Mode">
                     <button
@@ -51,9 +51,9 @@
                         aria-selected="true"
                         data-mode="translator"
                     >
-                        <i class="fas fa-globe"></i>
-                        <span>Google Translator</span>
-                        <small>API Translate → SQL</small>
+                        <i class="fas fa-language"></i>
+                        <span>IndicTrans2</span>
+                        <small>Indic→En Translate → SQL</small>
                     </button>
                     <button
                         id="modeLlmBtn"
@@ -70,22 +70,52 @@
                 </div>
             </div>
 
-            <!-- Google Translator Config Panel -->
+            <!-- IndicTrans2 Config Panel -->
             <div id="translatorConfigPanel" class="config-panel">
-                <div class="config-grid">
+                <div class="config-grid config-grid-indic">
                     <div class="field-group">
-                        <label for="googleApiKeyInput">
-                            Google Cloud Translation API Key
-                            <span class="hint">(v2 REST API)</span>
+                        <label for="indicProviderSelect">IndicTrans2 Backend</label>
+                        <select id="indicProviderSelect">
+                            <option value="local" selected>Local / Self-Hosted REST API</option>
+                            <option value="huggingface">Hugging Face Inference API</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group" id="indicEndpointGroup">
+                        <label for="indicEndpointInput">
+                            IndicTrans2 API Endpoint
+                            <span class="hint">(POST JSON)</span>
+                        </label>
+                        <input
+                            type="text"
+                            id="indicEndpointInput"
+                            value="http://localhost:8000/translate"
+                            placeholder="http://localhost:8000/translate"
+                            autocomplete="off"
+                        >
+                    </div>
+
+                    <div class="field-group" id="indicHfModelGroup" style="display:none;">
+                        <label for="indicHfModelSelect">IndicTrans2 HF Model</label>
+                        <select id="indicHfModelSelect">
+                            <option value="ai4bharat/indictrans2-indic-en-1B" selected>ai4bharat/indictrans2-indic-en-1B</option>
+                            <option value="ai4bharat/indictrans2-indic-en-dist-200M">ai4bharat/indictrans2-indic-en-dist-200M</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="indicApiTokenInput">
+                            API Token
+                            <span class="hint">(Optional for local, required for HF)</span>
                         </label>
                         <div class="input-with-action">
                             <input
                                 type="password"
-                                id="googleApiKeyInput"
-                                placeholder="AIzaSy... (enter your Google Translate API key)"
+                                id="indicApiTokenInput"
+                                placeholder="hf_... or Bearer token (optional for local)"
                                 autocomplete="off"
                             >
-                            <button id="toggleApiKeyBtn" class="btn btn-ghost btn-icon" type="button" title="Show/Hide API Key">
+                            <button id="toggleApiKeyBtn" class="btn btn-ghost btn-icon" type="button" title="Show/Hide Token">
                                 <i class="fas fa-eye"></i>
                             </button>
                             <button id="testTranslateBtn" class="btn btn-secondary btn-sm" type="button">
@@ -95,10 +125,21 @@
                     </div>
 
                     <div class="field-group">
-                        <label for="sourceLangSelect">Source Detection</label>
+                        <label for="sourceLangSelect">Source Tag (FLORES-200)</label>
                         <select id="sourceLangSelect">
-                            <option value="auto" selected>Auto-detect (Recommended)</option>
-                            <option value="kn">Kannada (kn)</option>
+                            <option value="kan_Knda" selected>Kannada (kan_Knda → eng_Latn)</option>
+                            <option value="hin_Deva">Hindi (hin_Deva → eng_Latn)</option>
+                            <option value="tam_Taml">Tamil (tam_Taml → eng_Latn)</option>
+                            <option value="tel_Telu">Telugu (tel_Telu → eng_Latn)</option>
+                            <option value="mal_Mlym">Malayalam (mal_Mlym → eng_Latn)</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="kanglishHandlingSelect">Kanglish Input Handling</label>
+                        <select id="kanglishHandlingSelect">
+                            <option value="direct_sql" selected>Send Kanglish directly to /sql-query</option>
+                            <option value="translate_via_indic">Attempt IndicTrans2 translation</option>
                         </select>
                     </div>
 
@@ -112,7 +153,7 @@
                 </div>
                 <div class="config-note">
                     <i class="fas fa-info-circle"></i>
-                    <span>English input is sent directly; Kanglish &amp; Kannada inputs are translated to English via Google Translation API v2 and then sent to <code>POST /sql-query</code>.</span>
+                    <span>Kannada (<code>kan_Knda</code>) is translated to English (<code>eng_Latn</code>) via IndicTrans2 and sent to <code>POST /sql-query</code>. Payload format: <code>{"text": "...", "src_lang": "kan_Knda", "tgt_lang": "eng_Latn"}</code>.</span>
                     <span id="translatorApiStatus" class="inline-status"></span>
                 </div>
             </div>
