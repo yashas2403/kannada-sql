@@ -21,11 +21,11 @@
             id: 'Q007',
             domain: 'Customer (questions.json)',
             difficulty: 'medium',
-            english: 'Show the top 10 customers by total payment amount',
-            kanglish: 'Total payment amount prakaara top 10 customers yaru show madi',
-            kannada: 'ಒಟ್ಟು ಪಾವತಿ ಮೊತ್ತದ ಪ್ರಕಾರ ಟಾಪ್ 10 ಗ್ರಾಹಕರನ್ನು ತೋರಿಸಿ',
+            english: 'Show the first name, last name, and total payment amount of the top 10 customers',
+            kanglish: 'Total payment amount prakaara top 10 customers first name, last name mattu total amount show madi',
+            kannada: 'ಒಟ್ಟು ಪಾವತಿ ಮೊತ್ತದ ಪ್ರಕಾರ ಟಾಪ್ 10 ಗ್ರಾಹಕರ ಮೊದಲ ಹೆಸರು, ಕೊನೆಯ ಹೆಸರು ಮತ್ತು ಒಟ್ಟು ಮೊತ್ತವನ್ನು ತೋರಿಸಿ',
             gold_sql:
-                'SELECT c.customer_id, c.first_name, c.last_name, SUM(p.amount) AS total_paid FROM customer c JOIN payment p ON c.customer_id = p.customer_id GROUP BY c.customer_id, c.first_name, c.last_name ORDER BY total_paid DESC LIMIT 10;',
+                'SELECT c.first_name, c.last_name, SUM(p.amount) AS total_paid FROM customer c JOIN payment p ON c.customer_id = p.customer_id GROUP BY c.customer_id, c.first_name, c.last_name ORDER BY total_paid DESC LIMIT 10;',
         },
     ];
 
