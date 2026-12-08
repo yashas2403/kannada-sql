@@ -76,13 +76,19 @@ class IndicTranslator:
     def _translate_via_local_indictrans2(self, text: str, src_lang: str, tgt_lang: str) -> str:
         import torch
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
-        from IndicTransToolkit.processor import IndicProcessor
+        try:
+            from IndicTransToolkit.processor import IndicProcessor
+        except ImportError:
+            from IndicTransToolkit import IndicProcessor
 
         if self._local_indic_bundle is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
-            tokenizer = AutoTokenizer.from_pretrained(self.indic_model_name, trust_remote_code=True)
+            hf_tok = self.hf_token or None
+            tokenizer = AutoTokenizer.from_pretrained(
+                self.indic_model_name, trust_remote_code=True, token=hf_tok
+            )
             model = AutoModelForSeq2SeqLM.from_pretrained(
-                self.indic_model_name, trust_remote_code=True
+                self.indic_model_name, trust_remote_code=True, token=hf_tok
             ).to(device)
             ip = IndicProcessor(inference=True)
             self._local_indic_bundle = (tokenizer, model, ip, device)
@@ -172,7 +178,18 @@ class IndicTranslator:
         token = (api_token or self.hf_token or "").strip()
         chosen = (provider or "auto").lower()
 
-        if chosen == "indictrans2" or (chosen == "auto" and self._has_local_indictrans2()):
+        if chosen == "indictrans2":
+            if not self._has_local_indictrans2():
+                raise RuntimeError(
+                    "Local IndicTrans2 dependencies (torch, transformers, IndicTransToolkit) are not installed. "
+                    "Install them or choose 'ollama' / 'huggingface' provider."
+                )
+            translated = self._translate_via_local_indictrans2(clean_text, src_lang, tgt_lang)
+            used_provider = f"indictrans2 ({self.indic_model_name})"
+        elif chosen == "ollama":
+            translated = self._translate_via_ollama(clean_text, src_lang, tgt_lang)
+            used_provider = f"ollama ({self.ollama_model})"
+        elif chosen == "auto" and self._has_local_indictrans2():
             translated = self._translate_via_local_indictrans2(clean_text, src_lang, tgt_lang)
             used_provider = f"indictrans2 ({self.indic_model_name})"
         elif chosen == "huggingface":

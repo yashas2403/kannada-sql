@@ -86,8 +86,8 @@ SAMPLE_SIZE     = 10   # number of sample questions created by --create-sample
 # Helpers
 # ===========================================================================
 
-def _build_schema(cfg: Config) -> str:
-    """Connect to PostgreSQL and generate a schema description string."""
+def _build_schema(cfg: Config):
+    """Connect to PostgreSQL, populate SchemaAnalyzer cache, and return (sa, desc)."""
     sa = SchemaAnalyzer(
         host=cfg.POSTGRES_HOST, port=cfg.POSTGRES_PORT,
         database=cfg.POSTGRES_DB, user=cfg.POSTGRES_USER,
@@ -96,7 +96,7 @@ def _build_schema(cfg: Config) -> str:
     sa.connect()
     desc = sa.generate_schema_description()
     sa.disconnect()
-    return desc
+    return sa, desc
 
 
 def _build_executor(cfg: Config) -> QueryExecutor:
@@ -354,7 +354,7 @@ def main():
     # 2. Build schema context
     logger.info("Connecting to PostgreSQL and building schema context...")
     try:
-        schema_desc = _build_schema(Config)
+        sa, schema_desc = _build_schema(Config)
         print(f"✓ Schema loaded ({len(schema_desc)} chars)\n")
     except Exception as exc:
         print(f"❌ Could not connect to PostgreSQL: {exc}")
@@ -375,6 +375,7 @@ def main():
         schema_description=schema_desc,
         ollama_base_url=args.ollama_url,
         query_executor=qe if args.repair else None,
+        schema_analyzer=sa if args.repair else None,
         enable_repair=args.repair,
         translator_model=args.translate_model,
     )

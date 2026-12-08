@@ -93,7 +93,9 @@
         el.backendUrlInput.value = savedUrl || defaultUrl;
 
         const savedProvider = localStorage.getItem(INDIC_PROVIDER_STORAGE);
-        if (savedProvider) el.indicProviderSelect.value = savedProvider;
+        if (savedProvider && ['ollama', 'indictrans2', 'local', 'huggingface'].includes(savedProvider)) {
+            el.indicProviderSelect.value = savedProvider;
+        }
 
         const savedEndpoint = localStorage.getItem(INDIC_ENDPOINT_STORAGE);
         el.indicEndpointInput.value =
@@ -869,7 +871,7 @@
         const translatedHtml = item.translatedText
             ? `<div class="translated-banner">
                     <i class="fas fa-language"></i>
-                    <span><strong>IndicTrans2 (${escapeHtml(item.detectedSource || 'kan_Knda')} → eng_Latn):</strong> ${escapeHtml(item.translatedText)}</span>
+                    <span><strong>Translated (${escapeHtml(item.detectedSource || 'kan_Knda')} → eng_Latn):</strong> ${escapeHtml(item.translatedText)}</span>
                </div>`
             : '';
 

@@ -72,6 +72,9 @@ def _register_sql_components(app: Flask) -> None:
 
         app.extensions["translator"] = IndicTranslator(
             ollama_base_url=Config.OLLAMA_BASE_URL,
+            ollama_model=Config.TRANSLATOR_OLLAMA_MODEL,
+            indic_model_name=Config.INDICTRANS2_MODEL,
+            hf_token=Config.HF_TOKEN,
         )
     except Exception as exc:
         print(f"⚠️  Translator init warning: {exc}")
@@ -192,7 +195,14 @@ def _register_routes(app: Flask) -> None:
 
         try:
             schema_desc = sa.generate_schema_description()
-            sql_result = sg.process_question(question, schema_desc, user_role="analyst")
+            sql_result = sg.process_question(
+                question,
+                schema_desc,
+                user_role="analyst",
+                query_executor=qe,
+                schema_analyzer=sa,
+                max_repairs=2,
+            )
             if not sql_result["success"]:
                 return jsonify(sql_result), 400
 
@@ -253,6 +263,9 @@ def _register_routes(app: Flask) -> None:
                 schema_description=schema_desc,
                 ollama_base_url=Config.OLLAMA_BASE_URL,
                 user_role="analyst",
+                query_executor=qe,
+                schema_analyzer=sa,
+                enable_repair=True,
             )
             evaluator = Evaluator(qe)
 

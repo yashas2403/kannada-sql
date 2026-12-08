@@ -56,6 +56,13 @@ class Config:
     SQL_LLM_MODEL   = os.getenv("SQL_LLM_MODEL", "qwen2.5-coder:7b")
 
     # -----------------------------------------------------------------------
+    # Translation (IndicTrans2 local/HF or Ollama fallback)
+    # -----------------------------------------------------------------------
+    INDICTRANS2_MODEL       = os.getenv("INDICTRANS2_MODEL", "ai4bharat/indictrans2-indic-en-dist-200M")
+    HF_TOKEN                = os.getenv("HF_TOKEN", "").strip()
+    TRANSLATOR_OLLAMA_MODEL = os.getenv("TRANSLATOR_OLLAMA_MODEL", "gemma3:12b")
+
+    # -----------------------------------------------------------------------
     # Query safety
     # -----------------------------------------------------------------------
     SQL_QUERY_TIMEOUT = int(os.getenv("SQL_QUERY_TIMEOUT", "30"))

@@ -61,6 +61,7 @@ window.IndicTrans2Client = (function () {
 
         let targetUrl = '';
         let payload = {};
+        let usedProvider = provider;
 
         if (provider === 'huggingface') {
             if (!cleanToken) {
@@ -77,7 +78,7 @@ window.IndicTrans2Client = (function () {
         } else {
             const cleanUrl = (endpointUrl || '').trim();
             if (!cleanUrl) {
-                throw new Error('IndicTrans2 endpoint URL is required.');
+                throw new Error('Translation endpoint URL is required.');
             }
             targetUrl = cleanUrl;
             payload = {
@@ -85,6 +86,7 @@ window.IndicTrans2Client = (function () {
                 sentences: [cleanText],
                 src_lang: srcLang,
                 tgt_lang: tgtLang,
+                provider: provider === 'local' ? 'auto' : provider,
             };
         }
 
@@ -101,20 +103,20 @@ window.IndicTrans2Client = (function () {
                 data?.error?.message ||
                 (typeof data?.error === 'string' ? data.error : '') ||
                 data?.detail ||
-                `IndicTrans2 API returned HTTP ${response.status}`;
+                `Translation API returned HTTP ${response.status}`;
             throw new Error(msg);
         }
 
         const translatedText = extractTranslatedText(data);
         if (!translatedText) {
-            throw new Error('Unexpected response format from IndicTrans2 API.');
+            throw new Error('Unexpected response format from translation API.');
         }
 
         return {
             translatedText: translatedText.trim(),
             srcLang,
             tgtLang,
-            provider,
+            provider: data?.provider || usedProvider,
         };
     }
 

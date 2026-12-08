@@ -302,6 +302,14 @@ class SchemaAnalyzer:
                         col_lines[-1] = last[:idx] + last[idx + 1:]
 
                 parts.append(f"CREATE TABLE {table_name} (\n" + "\n".join(col_lines) + "\n);\n")
+
+            if schema_info['relationships']:
+                parts.append("-- Foreign Key Join Paths (exact columns to use in JOIN ON):")
+                for fk in schema_info['relationships']:
+                    parts.append(
+                        f"--   {fk['from_table']}.{fk['from_column']} = {fk['to_table']}.{fk['to_column']}"
+                    )
+                parts.append("")
             return "\n".join(parts)
 
         description_parts = [
@@ -363,3 +371,65 @@ class SchemaAnalyzer:
             rows = cursor.fetchall()
         
         return [dict(row) for row in rows]
+
+    def get_foreign_keys_text(self) -> str:
+        """Return a concise, structured Foreign Key join summary from live schema metadata."""
+        schema_info = self.get_schema_info()
+        rels = schema_info.get("relationships") or []
+        if not rels:
+            return "(no foreign keys)"
+        return "\n".join(
+            f"- {fk['from_table']}.{fk['from_column']} = {fk['to_table']}.{fk['to_column']}"
+            for fk in rels
+        )
+
+    def diagnose_sql_error(self, failed_sql: str, pg_error: str) -> str:
+        """
+        Enrich a PostgreSQL execution error using structured schema metadata
+        (without regex-parsing DDL strings) and strip misleading HINT lines.
+        """
+        import re
+
+        clean_lines = [
+            ln for ln in (pg_error or "").splitlines()
+            if not ln.strip().upper().startswith("HINT:")
+        ]
+        diag = ["\n".join(clean_lines).strip()]
+
+        m = re.search(
+            r'column\s+([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\s+does not exist',
+            pg_error or "",
+            re.IGNORECASE,
+        )
+        if m:
+            alias, bad_col = m.group(1).lower(), m.group(2).lower()
+            alias_map: Dict[str, str] = {}
+            for tbl, al in re.findall(
+                r'\b(?:FROM|JOIN)\s+([a-zA-Z_]\w*)(?:\s+(?:AS\s+)?([a-zA-Z_]\w*))?',
+                failed_sql or "",
+                re.IGNORECASE,
+            ):
+                t_low = tbl.lower()
+                a_low = (al or tbl).lower()
+                if a_low not in ("on", "where", "group", "order", "limit", "join", "inner", "left", "right"):
+                    alias_map[a_low] = t_low
+                alias_map[t_low] = t_low
+
+            schema_info = self.get_schema_info()
+            tables_meta = {k.lower(): v for k, v in schema_info.get("tables", {}).items()}
+            target_table = alias_map.get(alias)
+            if target_table and target_table in tables_meta:
+                cols = [c["column_name"] for c in tables_meta[target_table]["columns"]]
+                diag.append(
+                    f"SCHEMA FACT: Alias '{alias}' refers to table '{target_table}', "
+                    f"which does NOT contain '{bad_col}'. "
+                    f"Valid columns of '{target_table}': [{', '.join(cols)}]."
+                )
+                rels = [
+                    f"{fk['from_table']}.{fk['from_column']} = {fk['to_table']}.{fk['to_column']}"
+                    for fk in schema_info.get("relationships", [])
+                    if fk["from_table"].lower() == target_table or fk["to_table"].lower() == target_table
+                ]
+                if rels:
+                    diag.append(f"VALID FOREIGN KEYS FOR '{target_table}': {'; '.join(rels)}.")
+        return "\n".join(diag)

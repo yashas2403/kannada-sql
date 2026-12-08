@@ -74,10 +74,12 @@
             <div id="translatorConfigPanel" class="config-panel">
                 <div class="config-grid config-grid-indic">
                     <div class="field-group">
-                        <label for="indicProviderSelect">IndicTrans2 Backend</label>
+                        <label for="indicProviderSelect">Translation Backend</label>
                         <select id="indicProviderSelect">
-                            <option value="local" selected>Local / Self-Hosted REST API</option>
-                            <option value="huggingface">Hugging Face Inference API</option>
+                            <option value="ollama" selected>Local Ollama LLM (gemma3:12b via /translate)</option>
+                            <option value="indictrans2">Local IndicTrans2 Model (via /translate)</option>
+                            <option value="local">External IndicTrans2 REST Server</option>
+                            <option value="huggingface">IndicTrans2 Hugging Face Inference API</option>
                         </select>
                     </div>
 

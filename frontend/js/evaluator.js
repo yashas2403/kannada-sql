@@ -132,14 +132,25 @@ window.SqlEvaluator = (function () {
         return { valid: true, reason: 'Valid read-only SELECT' };
     }
 
+    function normaliseValue(val) {
+        if (val === null || val === undefined) return '<NULL>';
+        if (typeof val === 'boolean') return val ? 'true' : 'false';
+        if (typeof val === 'number') return String(Number(val));
+        const s = String(val).trim();
+        if (/^-?\d+(\.\d+)?$/.test(s)) {
+            return String(Number(s));
+        }
+        return s;
+    }
+
     function rowsEqual(rowsA, rowsB) {
         if (!Array.isArray(rowsA) || !Array.isArray(rowsB)) return null;
         const norm = (rows) =>
             rows
                 .map((r) =>
-                    Object.keys(r)
+                    Object.values(r)
+                        .map(normaliseValue)
                         .sort()
-                        .map((k) => `${k}=${String(r[k])}`)
                         .join('|')
                 )
                 .sort();

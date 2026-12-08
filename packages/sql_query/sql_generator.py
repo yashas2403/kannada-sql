@@ -45,37 +45,45 @@ class SQLGenerator:
         'privilege', 'privileges', 'access_control', 'rbac', 'identity'
     }
 
-    PROMPT_TEMPLATE = """You are a PostgreSQL expert. Generate a SQL query based on the user's question and the database schema provided.
+    PROMPT_TEMPLATE = """You are a PostgreSQL expert. Convert the user's question (which may be in English, Kanglish/code-mixed Kannada-English, or Kannada script) into a valid PostgreSQL SELECT query using ONLY the tables and columns in the schema below.
 
 Database Schema:
 {schema}
 
 User Role: {role}
 
-CRITICAL SECURITY RULES:
-1. Generate ONLY SELECT queries (no INSERT, UPDATE, DELETE, DROP, ALTER, etc.)
+CRITICAL SECURITY & SQL RULES:
+1. Generate ONLY SELECT queries (or read-only WITH ... SELECT). No INSERT, UPDATE, DELETE, DROP, ALTER, etc.
 2. FORBIDDEN TABLE ACCESS FOR NON-ADMIN ROLES:
-   - If role is NOT 'admin' or 'superadmin', you MUST NOT query any of these tables:
-     * users, user_roles, roles, permissions, role_permissions
-     * tenants, audit_logs, refresh_tokens, sessions, system_settings
-   - If user asks about user management, roles, permissions, authentication, or admin data:
-     * REJECT the query immediately
-     * Do NOT generate SQL for such requests
-3. Return ONLY the SQL query, no explanations, no markdown, no commentary.
-4. Use proper PostgreSQL syntax.
-5. Use table aliases for readability.
-6. Add LIMIT clause if not specified (default: 20 rows).
-7. Use proper column names from the schema.
-8. Handle NULL values appropriately.
+   - If role is NOT 'admin' or 'superadmin', you MUST NOT query:
+     users, user_roles, roles, permissions, role_permissions,
+     tenants, audit_log, audit_logs, refresh_tokens, sessions, system_settings.
+   - If the question asks about user management, roles, permissions, authentication, or admin data, respond with exactly: BLOCKED_QUERY
+3. Return ONLY the SQL query, no explanations, no markdown fences, no commentary.
+4. Double-check every table alias, column name, and JOIN ON foreign key against the schema above.
+5. Add LIMIT 20 if no row limit is specified in the question.
+6. Handle NULL values with IS NULL / IS NOT NULL / COALESCE where appropriate.
 
-If the user's question asks about internal admin/auth tables and they are not admin/superadmin:
-- Do NOT generate any SQL
-- Respond with exactly: BLOCKED_QUERY
-
-User Role: {role}
 User Question: {question}
 
-SQL query (or BLOCKED_QUERY):"""
+SQL:"""
+
+    REPAIR_TEMPLATE = """The PostgreSQL query you generated failed with an error.
+
+Database Schema:
+{schema}
+
+Foreign Key Join Paths (use these exact columns in JOIN ON):
+{fk_hints}
+
+Original Question: {question}
+Failed SQL: {failed_sql}
+PostgreSQL Error: {pg_error}
+
+INSTRUCTIONS TO FIX:
+- Fix ONLY the broken column or JOIN ON condition reported above using the schema and Foreign Key Join Paths.
+- Keep all valid tables and joins intact; never create self-comparisons like `a.col = a.col`.
+- Output ONLY the corrected PostgreSQL SELECT query (no explanation, no markdown):"""
 
     EXPLANATION_TEMPLATE = """You are a database expert. Explain the following SQL query in simple, plain English.
 
@@ -93,6 +101,8 @@ Provide a clear, concise explanation of what this query does, which tables it us
         ollama_base_url: str = "http://localhost:11434",
         allowed_tables: Optional[List[str]] = None,
         max_rows: int = 100,
+        num_ctx: int = 8192,
+        num_predict: int = 512,
     ):
         """
         Initialize the SQL generator with a local Ollama model.
@@ -102,26 +112,35 @@ Provide a clear, concise explanation of what this query does, which tables it us
             ollama_base_url (str): Ollama server URL (default: localhost)
             allowed_tables (List[str]): Whitelist of allowed tables (None = all non-sensitive)
             max_rows (int): Maximum rows returned by any query
+            num_ctx (int): Ollama context window size
+            num_predict (int): Ollama max output tokens
         """
         self.model_name = model_name
         self.ollama_base_url = ollama_base_url
         self.allowed_tables = set(allowed_tables) if allowed_tables else None
         self.max_rows = max_rows
 
-        # ChatOllama streams from the local Ollama daemon.
-        # num_gpu=-1  → use ALL GPU layers (saturates the RTX 4070 24 GB VRAM)
-        # num_thread  → leave 0 so Ollama auto-picks based on your CPU cores
         self.llm = ChatOllama(
             model=self.model_name,
             base_url=self.ollama_base_url,
-            temperature=0,          # Deterministic SQL — never creative
-            num_gpu=-1,             # Use all available GPU layers
-            num_ctx=8192,           # Context window (8 k tokens is plenty for schema + query)
-            num_predict=512,        # Max output tokens — SQL is short
-            repeat_penalty=1.1,     # Reduce repetitive output
+            temperature=0,
+            num_gpu=-1,
+            num_ctx=num_ctx,
+            num_predict=num_predict,
+            repeat_penalty=1.1,
+        )
+        self.repair_llm = ChatOllama(
+            model=self.model_name,
+            base_url=self.ollama_base_url,
+            temperature=0.2,
+            num_gpu=-1,
+            num_ctx=num_ctx,
+            num_predict=num_predict,
+            repeat_penalty=1.1,
         )
 
         self.sql_prompt = ChatPromptTemplate.from_template(self.PROMPT_TEMPLATE)
+        self.repair_prompt = ChatPromptTemplate.from_template(self.REPAIR_TEMPLATE)
         self.explanation_prompt = ChatPromptTemplate.from_template(self.EXPLANATION_TEMPLATE)
 
     # ------------------------------------------------------------------
@@ -466,67 +485,170 @@ Provide a clear, concise explanation of what this query does, which tables it us
         
         return explanation
     
+    def generate_and_validate(
+        self,
+        question: str,
+        schema_description: str,
+        user_role: str = 'analyst',
+        query_executor=None,
+        schema_analyzer=None,
+        max_repairs: int = 0,
+    ) -> Dict:
+        """
+        Single unified NL->SQL pipeline used by both the Flask API and ModelRunner:
+        role check -> input sanitization -> LLM generation -> 9-layer validation
+        -> optional PostgreSQL execution-guided repair using structured SchemaAnalyzer metadata.
+        """
+        safe_check = self._check_role_restrictions(question, user_role)
+        if not safe_check['allowed']:
+            return {
+                'success': False,
+                'sql': None,
+                'valid': False,
+                'validation_error': safe_check['error'],
+                'error': None,
+                'security_layer': 'role_restriction',
+                'raw_response': '',
+                'latency_seconds': 0.0,
+                'exec_result': None,
+            }
+
+        sanitized_question = self.sanitize_input(question)
+        prompt = self.sql_prompt.format(
+            schema=schema_description,
+            role=user_role,
+            question=sanitized_question,
+        )
+
+        t0 = time.time()
+        try:
+            resp = self.llm.invoke(prompt)
+            raw = (resp.content or '').strip()
+            latency = round(time.time() - t0, 3)
+        except Exception as exc:
+            return {
+                'success': False,
+                'sql': None,
+                'valid': False,
+                'validation_error': None,
+                'error': str(exc),
+                'raw_response': '',
+                'latency_seconds': round(time.time() - t0, 3),
+                'exec_result': None,
+            }
+
+        cleaned = self._clean_sql(raw)
+        if cleaned is None:
+            return {
+                'success': False,
+                'sql': None,
+                'valid': False,
+                'validation_error': 'Model returned BLOCKED_QUERY or empty',
+                'error': None,
+                'security_layer': 'llm_blocked',
+                'raw_response': raw,
+                'latency_seconds': latency,
+                'exec_result': None,
+            }
+
+        validation = self.validate_sql(cleaned, original_question=question, role=user_role)
+        exec_result = None
+
+        if validation['valid'] and query_executor is not None and max_repairs > 0:
+            fk_hints = (
+                schema_analyzer.get_foreign_keys_text()
+                if schema_analyzer is not None
+                else "(see schema above)"
+            )
+            for _ in range(max_repairs):
+                exec_result = query_executor.execute_query(cleaned)
+                if exec_result.get('success') or not exec_result.get('error'):
+                    break
+                pg_err = exec_result['error']
+                if schema_analyzer is not None:
+                    pg_err = schema_analyzer.diagnose_sql_error(cleaned, pg_err)
+
+                rep_prompt = self.repair_prompt.format(
+                    schema=schema_description,
+                    fk_hints=fk_hints,
+                    question=sanitized_question,
+                    failed_sql=cleaned,
+                    pg_error=pg_err,
+                )
+                rt0 = time.time()
+                try:
+                    rep_resp = self.repair_llm.invoke(rep_prompt)
+                    rep_raw = (rep_resp.content or '').strip()
+                except Exception:
+                    break
+                latency = round(latency + (time.time() - rt0), 3)
+                rep_cleaned = self._clean_sql(rep_raw)
+                if not rep_cleaned:
+                    break
+                rep_val = self.validate_sql(rep_cleaned, original_question=question, role=user_role)
+                if not rep_val['valid']:
+                    break
+                cleaned = rep_cleaned
+                validation = rep_val
+                raw = f"{raw}\n-- [REPAIRED] --\n{rep_raw}"
+                exec_result = None
+
+        return {
+            'success': validation['valid'],
+            'sql': cleaned,
+            'valid': validation['valid'],
+            'validation_error': validation.get('error'),
+            'error': None,
+            'security_layer': validation.get('security_layer'),
+            'query_hash': validation.get('query_hash'),
+            'raw_response': raw,
+            'latency_seconds': latency,
+            'exec_result': exec_result,
+        }
+
     def process_question(
         self, 
         question: str, 
         schema_description: str,
-        user_role: str = 'viewer'
+        user_role: str = 'viewer',
+        query_executor=None,
+        schema_analyzer=None,
+        max_repairs: int = 0,
     ) -> Dict:
         """
-        Complete pipeline with maximum security
+        Complete NL->SQL pipeline for the web API (includes plain-English explanation).
         """
         try:
-            # LAYER 0: Role-based access check (immediate block)
-            safe_check = self._check_role_restrictions(question, user_role)
-            if not safe_check['allowed']:
-                return {
+            res = self.generate_and_validate(
+                question=question,
+                schema_description=schema_description,
+                user_role=user_role,
+                query_executor=query_executor,
+                schema_analyzer=schema_analyzer,
+                max_repairs=max_repairs,
+            )
+            if not res['valid']:
+                out = {
                     'success': False,
-                    'error': safe_check['error'],
-                    'security_layer': 'role_restriction'
+                    'error': res['validation_error'] or res['error'] or f"Query rejected for role ({user_role}).",
+                    'security_layer': res.get('security_layer', 'unknown'),
                 }
+                if res.get('sql'):
+                    out['sql'] = res['sql']
+                return out
 
-            # LAYER 1: Input sanitization
-            sanitized_question = self.sanitize_input(question)
-            if sanitized_question != question:
-                security_logger.warning(f"Input sanitized - removed dangerous patterns from: {question[:50]}...")
-            
-            # LAYER 2: Generate SQL (LLM will also refuse if sensitive)
-            sql_query = self.generate_sql(sanitized_question, schema_description, user_role=user_role)
-            
-            # If LLM blocked it, reject
-            if sql_query is None:
-                return {
-                    'success': False,
-                    'error': f'Query rejected: Your role ({user_role}) cannot access the requested data.',
-                    'security_layer': 'llm_blocked'
-                }
-            
-            # LAYER 3: Validate SQL with original question for logging
-            validation = self.validate_sql(sql_query, original_question=question, role=user_role)
-            
-            if not validation['valid']:
-                return {
-                    'success': False,
-                    'error': validation['error'],
-                    'sql': sql_query,
-                    'security_layer': validation.get('security_layer', 'unknown')
-                }
-            
-            # Add mandatory LIMIT if missing
+            sql_query = res['sql']
             if 'LIMIT' not in sql_query.upper():
                 sql_query = sql_query.rstrip(';')
                 sql_query = f"{sql_query} LIMIT {self.max_rows};"
-            
-            # Generate explanation
+
             explanation = self.explain_query(sql_query, schema_description)
-            
             return {
                 'success': True,
                 'sql': sql_query,
                 'explanation': explanation,
-                'query_hash': validation.get('query_hash')
+                'query_hash': res.get('query_hash'),
             }
-            
         except Exception as e:
             security_logger.error(f"Processing error: {str(e)}")
             return {
