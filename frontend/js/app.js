@@ -470,7 +470,7 @@
 
                 state.batchRecords.push({ index: i, question: q, results: perLangResults });
                 renderBatchSummary(state.batchRecords, total);
-                renderResults(perLangResults, goldSql);
+                renderResults(perLangResults, goldSql, { autoScroll: false });
             }
 
             const doneCount = state.batchRecords.length;
@@ -707,7 +707,7 @@
         setGlobalStatus('Offline SQL comparison complete.', 'success');
     }
 
-    function renderResults(resultsMap, goldSql) {
+    function renderResults(resultsMap, goldSql, { autoScroll = true } = {}) {
         const langs = Object.keys(resultsMap);
         if (langs.length === 0) return;
 
@@ -780,7 +780,9 @@
             });
         });
 
-        el.summarySection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (autoScroll) {
+            el.summarySection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     }
 
     function renderSingleResultCard(item, goldSql) {
