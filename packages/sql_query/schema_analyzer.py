@@ -62,10 +62,19 @@ class SchemaAnalyzer:
             self.connection = None
             print("✓ Disconnected from PostgreSQL")
     
-    def get_tables(self) -> List[str]:
+    INTERNAL_TABLES = {
+        'tenants', 'roles', 'permissions', 'role_permissions',
+        'users', 'user_roles', 'refresh_tokens', 'audit_log', 'audit_logs',
+        'sessions', 'system_settings', '_migrations',
+    }
+
+    def get_tables(self, include_internal: bool = False) -> List[str]:
         """
-        Get list of all tables in the database
-        
+        Get list of all tables in the database.
+
+        Args:
+            include_internal (bool): If False, exclude auth/RBAC/migration tables.
+
         Returns:
             List[str]: List of table names
         """
@@ -83,7 +92,10 @@ class SchemaAnalyzer:
         with self.connection.cursor() as cursor:
             cursor.execute(query)
             tables = [row[0] for row in cursor.fetchall()]
-        
+
+        if not include_internal:
+            tables = [t for t in tables if t.lower() not in self.INTERNAL_TABLES]
+
         return tables
     
     def get_table_columns(self, table_name: str) -> List[Dict]:

@@ -29,15 +29,9 @@
                     <label for="backendUrlInput"><i class="fas fa-server"></i></label>
                     <input type="text" id="backendUrlInput" value="http://localhost:5000" placeholder="http://localhost:5000">
                 </div>
-                <span id="authStatusBadge" class="status-pill offline">
-                    <i class="fas fa-circle"></i> Not Signed In
+                <span id="backendStatusBadge" class="status-pill online">
+                    <i class="fas fa-circle"></i> Ready
                 </span>
-                <button id="openLoginBtn" class="btn btn-outline btn-sm" type="button">
-                    <i class="fas fa-sign-in-alt"></i> Sign In
-                </button>
-                <button id="logoutBtn" class="btn btn-outline btn-sm" type="button" style="display:none;">
-                    <i class="fas fa-sign-out-alt"></i> Sign Out
-                </button>
             </div>
         </header>
 
@@ -184,8 +178,8 @@
                     <div class="field-group">
                         <label for="llmRouteSelect">Evaluation Engine</label>
                         <select id="llmRouteSelect">
-                            <option value="sql_query_plus_client" selected>Live /sql-query + Client Evaluator (No Backend Edits)</option>
-                            <option value="evaluator_endpoint">Backend evaluator.py Hook (POST /api/evaluate)</option>
+                            <option value="evaluator_endpoint" selected>Backend evaluator.py Hook (POST /api/evaluate)</option>
+                            <option value="sql_query_plus_client">Live /sql-query + Client Evaluator</option>
                         </select>
                     </div>
 
@@ -217,9 +211,15 @@
                     <p class="muted">Enter questions in all 3 languages and provide (or load) the Reference Gold SQL from your database/dataset.</p>
                 </div>
                 <div class="preset-controls">
+                    <button id="prevQuestionBtn" class="btn btn-outline btn-sm" type="button" title="Previous question">
+                        <i class="fas fa-chevron-left"></i> Prev
+                    </button>
                     <select id="presetQuestionSelect" aria-label="Load Sample Question">
                         <option value="">-- Load Sample Question --</option>
                     </select>
+                    <button id="nextQuestionBtn" class="btn btn-outline btn-sm" type="button" title="Next question">
+                        Next <i class="fas fa-chevron-right"></i>
+                    </button>
                     <label class="btn btn-outline btn-sm file-label" for="questionsJsonInput">
                         <i class="fas fa-upload"></i> Import questions.json
                     </label>
@@ -297,6 +297,12 @@
                 <button id="runAllBtn" class="btn btn-primary" type="button">
                     <i class="fas fa-rocket"></i> Run &amp; Compare All 3 Languages
                 </button>
+                <button id="runDatasetBtn" class="btn btn-secondary" type="button" title="Run every question in questions.json one by one">
+                    <i class="fas fa-list-ol"></i> Run All Questions (Dataset)
+                </button>
+                <button id="stopDatasetBtn" class="btn btn-outline" type="button" style="display:none;">
+                    <i class="fas fa-stop"></i> Stop Batch
+                </button>
                 <button id="compareManualBtn" class="btn btn-outline" type="button" title="Compare manually entered SQL without calling backend">
                     <i class="fas fa-balance-scale"></i> Offline SQL Diff / Compare
                 </button>
@@ -304,6 +310,34 @@
                     <i class="fas fa-eraser"></i> Clear
                 </button>
                 <div id="globalRunStatus" class="global-status"></div>
+            </div>
+        </section>
+
+        <!-- Batch Dataset Results (All Questions in questions.json) -->
+        <section id="batchResultsSection" class="card summary-section" style="display:none;">
+            <div class="section-header-row">
+                <div>
+                    <h2><i class="fas fa-tasks"></i> All Questions Dataset Results (One-by-One Live Run)</h2>
+                    <p id="batchProgressText" class="muted">Ready</p>
+                </div>
+                <span id="batchOverallBadge" class="consistency-pill"></span>
+            </div>
+            <div class="accuracy-cards-grid" id="batchSummaryCards"></div>
+            <div class="db-rows-box" style="margin-top:1rem;">
+                <table class="db-table">
+                    <thead>
+                        <tr>
+                            <th>Q-ID</th>
+                            <th>Domain</th>
+                            <th>Difficulty</th>
+                            <th>English</th>
+                            <th>Kanglish</th>
+                            <th>Kannada</th>
+                            <th>Inspect</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batchResultsBody"></tbody>
+                </table>
             </div>
         </section>
 
@@ -332,39 +366,7 @@
         </section>
     </div>
 
-    <!-- Sign-In Modal (Connects to existing POST /api/auth/login) -->
-    <div id="loginModal" class="modal" style="display:none;">
-        <div class="modal-backdrop" id="loginBackdrop"></div>
-        <div class="modal-dialog">
-            <div class="modal-header">
-                <h3><i class="fas fa-lock"></i> Sign In to Flask Backend</h3>
-                <button id="closeLoginModalBtn" class="btn-icon-close" type="button">&times;</button>
-            </div>
-            <form id="loginForm" class="modal-body">
-                <div class="field-group">
-                    <label for="loginTenantInput">Tenant Slug</label>
-                    <input type="text" id="loginTenantInput" value="_platform" placeholder="_platform">
-                </div>
-                <div class="field-group">
-                    <label for="loginUsernameInput">Username</label>
-                    <input type="text" id="loginUsernameInput" required autocomplete="username">
-                </div>
-                <div class="field-group">
-                    <label for="loginPasswordInput">Password</label>
-                    <input type="password" id="loginPasswordInput" required autocomplete="current-password">
-                </div>
-                <div id="loginStatusMsg" class="modal-status"></div>
-                <div class="modal-actions">
-                    <button type="button" id="cancelLoginBtn" class="btn btn-ghost">Cancel</button>
-                    <button type="submit" id="submitLoginBtn" class="btn btn-primary">
-                        <i class="fas fa-sign-in-alt"></i> Sign In
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- /api/evaluate Contract Modal (For future backend hook) -->
+    <!-- /api/evaluate Contract Modal -->
     <div id="contractModal" class="modal" style="display:none;">
         <div class="modal-backdrop" id="contractBackdrop"></div>
         <div class="modal-dialog modal-lg">
